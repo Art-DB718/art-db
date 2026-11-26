@@ -27,9 +27,15 @@ class CreateArtwork extends CreateRecord
         return $data;
     }
 
-    /** After save, jump back to the artworks list so the newly-created row is visible. */
+    /**
+     * After save, jump back to the artworks list. Add ?highlight={id} so
+     * the hooks/highlight-row script can scroll to the fresh row and
+     * briefly flash it — defaultSort('created_at','desc') puts the row
+     * at the top of page 1, but Kat still asked for a visual confirmation
+     * on the exact row.
+     */
     protected function getRedirectUrl(): string
     {
-        return ArtworkResource::getUrl('index');
+        return ArtworkResource::getUrl('index', ['highlight' => $this->record->getKey()]);
     }
 }

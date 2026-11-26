@@ -66,6 +66,14 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::BODY_END,
                 fn (): string => view('hooks.pwa-download-hint')->render(),
             )
+            // ArtworkResource\Pages\CreateArtwork redirects back to the
+            // index with ?highlight={id}; this hook scrolls the matching
+            // row into view and flashes it so Kat sees exactly where the
+            // record landed on the table.
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string => view('hooks.highlight-row')->render(),
+            )
             ->navigationGroups([
                 'Catalogue',
                 'Exhibitions & Movements',

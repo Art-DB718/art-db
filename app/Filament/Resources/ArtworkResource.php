@@ -705,6 +705,14 @@ class ArtworkResource extends Resource
             // records. The pencil icon in the row's action menu still
             // opens Edit on demand.
             ->recordUrl(null)
+            // The Create page redirects here with ?highlight={id} after
+            // save. Tag the matching row so the body-end hook's CSS +
+            // scroll JS can light it up briefly and bring it into view.
+            ->recordClasses(fn (Artwork $record): ?string =>
+                request()->integer('highlight') === (int) $record->getKey()
+                    ? 'artdb-just-created'
+                    : null
+            )
             ->columns([
                 Tables\Columns\ImageColumn::make('primary_image')
                     ->disk('public')
