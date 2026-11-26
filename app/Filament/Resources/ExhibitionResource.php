@@ -26,6 +26,21 @@ class ExhibitionResource extends Resource
     protected static ?int $navigationSort = 1;
     protected static ?string $recordTitleAttribute = 'title';
 
+    /** Feeds the admin top-bar Global search box. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'venue', 'curator'];
+    }
+
+    public static function getGlobalSearchResultDetails($record): array
+    {
+        $bits = array_filter([
+            $record->venue,
+            $record->start_date?->format('Y'),
+        ]);
+        return ['' => implode(' · ', $bits)];
+    }
+
     public const TYPES = [
         'solo'     => 'Solo',
         'group'    => 'Group',

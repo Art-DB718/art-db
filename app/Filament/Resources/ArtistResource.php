@@ -20,6 +20,17 @@ class ArtistResource extends Resource
     protected static ?int $navigationSort = 1;
     protected static ?string $recordTitleAttribute = 'last_name';
 
+    /** Feeds the admin top-bar Global search box. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['first_name', 'last_name'];
+    }
+
+    public static function getGlobalSearchResultTitle($record): string
+    {
+        return $record->display_name ?? trim(($record->first_name ?? '').' '.($record->last_name ?? ''));
+    }
+
     /** Artist user sees "About me", everyone else sees "Artists". */
     public static function getNavigationLabel(): string
     {

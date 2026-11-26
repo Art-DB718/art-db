@@ -23,6 +23,45 @@ class ArtworkResource extends Resource
     protected static ?int $navigationSort = 2;
     protected static ?string $recordTitleAttribute = 'title';
 
+    /**
+     * Fields that feed Filament's global search box in the admin top
+     * bar. Includes the artist's first+last name so Kat can type e.g.
+     * "fila" or "stano" and land on the artwork without going through
+     * /admin/artworks first. Accents are matched by Filament's own
+     * global-search LIKE pipeline; it is not the accentless macro used
+     * on the Artworks table.
+     *
+     * @return array<int, string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'inventory_id', 'artist.first_name', 'artist.last_name'];
+    }
+
+    public static function getGlobalSearchResultTitle($record): string
+    {
+        $artist = $record->artist?->display_name;
+        return trim(($artist ? $artist.' — ' : '').($record->title ?? '—'));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails($record): array
+    {
+        $bits = array_filter([
+            $record->inventory_id,
+            $record->year_created,
+            $record->medium?->name,
+        ]);
+        return ['' => implode(' · ', $bits)];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with(['artist', 'medium']);
+    }
+
     public static function form(Form $form): Form
     {
         return $form->schema([
@@ -372,6 +411,12 @@ class ArtworkResource extends Resource
                                 self::crT($get, 'form.language.section_desc')
                             )
                             ->schema([
+                                // Deliberately NOT ->required(): a required()
+                                // on a nested JSON-blob key silently blocked
+                                // Create because Filament seeds the default()
+                                // only when the parent condition_report blob
+                                // is already an array. crLang() falls back
+                                // to the global default anyway.
                                 Forms\Components\Select::make('condition_report.language')
                                     ->label(fn (Forms\Get $get): string =>
                                         self::crT($get, 'form.language.field')
@@ -379,8 +424,7 @@ class ArtworkResource extends Resource
                                     ->options(config('prints.languages'))
                                     ->default(config('prints.default_language', 'en'))
                                     ->native(false)
-                                    ->live()
-                                    ->required(),
+                                    ->live(),
                             ]),
 
                         Forms\Components\Section::make(fn (Forms\Get $get): string =>
@@ -614,8 +658,11 @@ class ArtworkResource extends Resource
     /** Resolve the Condition Report form's active language from state. */
     protected static function crLang(Forms\Get $get): string
     {
-        return $get('condition_report.language')
-            ?: config('prints.default_language', 'en');
+        $lang = $get('condition_report.language');
+        if (! is_string($lang) || $lang === '') {
+            $lang = (string) config('prints.default_language', 'en');
+        }
+        return $lang;
     }
 
     /**

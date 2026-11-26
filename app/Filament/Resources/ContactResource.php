@@ -21,6 +21,24 @@ class ContactResource extends Resource
     protected static ?int $navigationSort = 1;
     protected static ?string $recordTitleAttribute = 'last_name';
 
+    /** Feeds the admin top-bar Global search box. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['first_name', 'last_name', 'organization', 'email'];
+    }
+
+    public static function getGlobalSearchResultTitle($record): string
+    {
+        return trim(($record->first_name ?? '').' '.($record->last_name ?? ''))
+            ?: ($record->organization ?? $record->email ?? '—');
+    }
+
+    public static function getGlobalSearchResultDetails($record): array
+    {
+        $bits = array_filter([$record->organization, $record->email]);
+        return ['' => implode(' · ', $bits)];
+    }
+
     public static function form(Form $form): Form
     {
         return $form->schema([
