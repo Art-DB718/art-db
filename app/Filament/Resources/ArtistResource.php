@@ -23,12 +23,27 @@ class ArtistResource extends Resource
     /** Feeds the admin top-bar Global search box. */
     public static function getGloballySearchableAttributes(): array
     {
-        return ['first_name', 'last_name'];
+        // tags / keywords are JSON arrays; Postgres can `LIKE` them as text
+        // so a typed term in the global search box matches a tagged artist.
+        return ['first_name', 'last_name', 'tags', 'keywords'];
     }
 
     public static function getGlobalSearchResultTitle($record): string
     {
         return $record->display_name ?? trim(($record->first_name ?? '').' '.($record->last_name ?? ''));
+    }
+
+    public static function getGlobalSearchResultDetails($record): array
+    {
+        $bits = array_filter([
+            is_array($record->tags) && $record->tags
+                ? implode(' · ', array_slice($record->tags, 0, 5))
+                : null,
+            is_array($record->keywords) && $record->keywords
+                ? implode(' · ', array_slice($record->keywords, 0, 5))
+                : null,
+        ]);
+        return $bits ? ['Tags' => implode(' — ', $bits)] : [];
     }
 
     /** Artist user sees "About me", everyone else sees "Artists". */
@@ -207,6 +222,32 @@ class ArtistResource extends Resource
                         ->columnSpanFull(),
                 ]),
 
+                Forms\Components\Tabs\Tab::make('Tags & Keywords')
+                    ->visible(fn (): bool => ! auth()->user()?->isArtist())
+                    ->schema([
+                        Forms\Components\TagsInput::make('tags')
+                            ->label('Tags')
+                            ->placeholder('oil, sculpture, surrealism …')
+                            ->helperText('Controlled labels — medium, style, movement, subject. Shown as badges in the list, used by the top-bar Global search, and matched against a contact\'s saved interests.')
+                            ->suggestions(fn (): array => \App\Models\Artist::query()
+                                ->whereNotNull('tags')
+                                ->pluck('tags')
+                                ->flatten()
+                                ->filter()
+                                ->unique()
+                                ->sort()
+                                ->values()
+                                ->all())
+                            ->reorderable()
+                            ->columnSpanFull(),
+                        Forms\Components\TagsInput::make('keywords')
+                            ->label('Keywords')
+                            ->placeholder('plein-air, portraits, impasto …')
+                            ->helperText('Free-form keywords for everything the controlled tags above don\'t cover. Also searched by the top-bar Global search.')
+                            ->reorderable()
+                            ->columnSpanFull(),
+                    ]),
+
                 Forms\Components\Tabs\Tab::make('Contact & Web')->schema([
                     Forms\Components\TextInput::make('website')->url()->prefix('https://'),
                     Forms\Components\KeyValue::make('social_links')
@@ -261,6 +302,24 @@ class ArtistResource extends Resource
                         : 'heroicon-m-check-badge')
                     ->sortable(['death_year']),
                 Tables\Columns\TextColumn::make('country.name')->label('Country'),
+                Tables\Columns\TextColumn::make('tags')
+                    ->label('Tags')
+                    ->badge()
+                    ->color('info')
+                    ->separator(',')
+                    ->getStateUsing(fn (Artist $record): array => is_array($record->tags) ? $record->tags : [])
+                    ->limitList(4)
+                    ->toggleable()
+                    ->visible(fn (): bool => ! auth()->user()?->isArtist()),
+                Tables\Columns\TextColumn::make('keywords')
+                    ->label('Keywords')
+                    ->badge()
+                    ->color('gray')
+                    ->separator(',')
+                    ->getStateUsing(fn (Artist $record): array => is_array($record->keywords) ? $record->keywords : [])
+                    ->limitList(4)
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->visible(fn (): bool => ! auth()->user()?->isArtist()),
                 Tables\Columns\TextColumn::make('artworks_count')->counts('artworks')->label('Artworks'),
                 Tables\Columns\IconColumn::make('is_published')->boolean()->label('Public'),
                 Tables\Columns\IconColumn::make('is_featured')->boolean()->label('Featured'),
@@ -291,6 +350,70 @@ class ArtistResource extends Resource
                 Tables\Filters\TernaryFilter::make('is_published'),
                 Tables\Filters\TernaryFilter::make('is_featured'),
                 Tables\Filters\TrashedFilter::make(),
+                // Gallery / Collector tooling: narrow the list to artists
+                // carrying any of the selected tags. JSON column, so lean on
+                // the DB's JSON containment via `whereJsonContains`.
+                Tables\Filters\SelectFilter::make('tags')
+                    ->label('Tags')
+                    ->multiple()
+                    ->options(fn (): array => \App\Models\Artist::query()
+                        ->whereNotNull('tags')
+                        ->pluck('tags')
+                        ->flatten()
+                        ->filter()
+                        ->unique()
+                        ->sort()
+                        ->mapWithKeys(fn (string $t): array => [$t => $t])
+                        ->all())
+                    ->query(function ($query, array $data) {
+                        $values = $data['values'] ?? [];
+                        if (! is_array($values) || empty($values)) {
+                            return $query;
+                        }
+                        return $query->where(function ($q) use ($values) {
+                            foreach ($values as $tag) {
+                                $q->orWhereJsonContains('tags', $tag);
+                            }
+                        });
+                    })
+                    ->visible(fn (): bool => ! auth()->user()?->isArtist()),
+                // "Match a contact's saved interests" — picks a contact and
+                // keeps only artists whose tags/keywords overlap the
+                // contact's `interests` TagsInput. Lets a Gallery/Collector
+                // ask "which of my artists suit this buyer" in one click.
+                Tables\Filters\SelectFilter::make('match_contact_interests')
+                    ->label('Match a contact')
+                    ->searchable()
+                    ->preload()
+                    ->options(fn (): array => \App\Models\Contact::query()
+                        ->orderBy('last_name')
+                        ->limit(500)
+                        ->get()
+                        ->mapWithKeys(fn (\App\Models\Contact $c): array => [
+                            $c->id => trim(($c->first_name ?? '').' '.($c->last_name ?? ''))
+                                ?: ($c->organization ?? $c->email ?? '#'.$c->id),
+                        ])
+                        ->all())
+                    ->query(function ($query, array $data) {
+                        $contactId = $data['value'] ?? null;
+                        if (! $contactId) {
+                            return $query;
+                        }
+                        $contact = \App\Models\Contact::find($contactId);
+                        $interests = is_array($contact?->interests) ? $contact->interests : [];
+                        if (empty($interests)) {
+                            // Pick a contact with no interests — show
+                            // nothing rather than everything.
+                            return $query->whereRaw('1 = 0');
+                        }
+                        return $query->where(function ($q) use ($interests) {
+                            foreach ($interests as $term) {
+                                $q->orWhereJsonContains('tags', $term)
+                                  ->orWhereJsonContains('keywords', $term);
+                            }
+                        });
+                    })
+                    ->visible(fn (): bool => ! auth()->user()?->isArtist()),
                 Tables\Filters\Filter::make('represented_by_me')
                     ->label('Only artists I represent')
                     ->visible(fn (): bool => auth()->user()?->isGallery() === true && auth()->user()->gallery !== null)

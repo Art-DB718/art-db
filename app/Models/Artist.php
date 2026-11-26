@@ -15,6 +15,7 @@ class Artist extends Model
         'uuid', 'first_name', 'last_name', 'slug',
         'birth_year', 'death_year', 'birth_place', 'country_id',
         'short_bio', 'biography', 'statement',
+        'tags', 'keywords',
         'education', 'previous_exhibitions',
         'website', 'social_links', 'profile_image', 'cover_image',
         'branding_theme', 'is_published', 'is_featured', 'owner_user_id',
@@ -22,6 +23,8 @@ class Artist extends Model
 
     protected $casts = [
         'social_links'         => 'array',
+        'tags'                 => 'array',
+        'keywords'             => 'array',
         'education'            => 'array',
         'previous_exhibitions' => 'array',
         'is_published'         => 'boolean',
