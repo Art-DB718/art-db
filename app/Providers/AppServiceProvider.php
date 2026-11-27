@@ -36,6 +36,17 @@ class AppServiceProvider extends ServiceProvider
         // Web Push notification to the inquiry recipient on first save.
         Inquiry::observe(InquiryObserver::class);
 
+        // Every Filament table column across the admin is show/hide-able by
+        // default — renders the "Toggle columns" button in the table toolbar
+        // and persists each user's choice in local storage. Resources that
+        // want a column HIDDEN by default still chain
+        // ->toggleable(isToggledHiddenByDefault: true); that call runs after
+        // this configurator and overrides the default-visible state. Pass
+        // ->toggleable(false) to pin a column (e.g. a primary name link).
+        Column::configureUsing(function (Column $column): void {
+            $column->toggleable();
+        });
+
         // Diacritics-insensitive Filament table search:
         // ->searchableAccentless()             — search on this column's name
         // ->searchableAccentless(['a', 'b'])   — search across the given columns
