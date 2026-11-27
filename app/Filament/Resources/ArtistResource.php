@@ -190,8 +190,9 @@ class ArtistResource extends Resource
                             Forms\Components\TextInput::make('year')
                                 ->numeric()->rule('integer')->step(1)
                                 ->minValue(1900)->maxValue((int) date('Y') + 1)
-                                ->placeholder('e.g. 2024')
-                                ->required(),
+                                // Not required: exhibition lines imported from
+                                // artgalleria often carry no year at all.
+                                ->placeholder('e.g. 2024'),
                             Forms\Components\Select::make('type')
                                 ->options([
                                     'solo'  => 'Solo show',
@@ -204,7 +205,7 @@ class ArtistResource extends Resource
                                 ->native(false),
                             Forms\Components\TextInput::make('title')
                                 ->required()
-                                ->maxLength(255)
+                                ->maxLength(1000)
                                 ->columnSpan(2)
                                 ->placeholder('e.g. "Inner Landscapes"'),
                             Forms\Components\TextInput::make('venue')
