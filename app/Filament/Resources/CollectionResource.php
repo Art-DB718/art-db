@@ -71,10 +71,12 @@ class CollectionResource extends Resource
             Forms\Components\Section::make('Artworks in this collection')
                 ->schema([
                     Forms\Components\Select::make('artworks')
-                        ->relationship('artworks', 'title')
+                        // No ->preload(): with 1000+ artworks it rendered every option
+                        // (thumbnail + artist, one query each) on page load and the
+                        // create/edit page ran out of time. Options now load on search.
+                        ->relationship('artworks', 'title', fn ($query) => $query->with('artist'))
                         ->multiple()
                         ->searchable(['title', 'inventory_id'])
-                        ->preload()
                         ->allowHtml()
                         ->getOptionLabelFromRecordUsing(fn (Artwork $record): string => self::artworkOptionLabel($record))
                         ->helperText('Each option shows a thumbnail, the artist and the title for quick identification.'),
