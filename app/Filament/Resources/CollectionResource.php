@@ -71,10 +71,31 @@ class CollectionResource extends Resource
             Forms\Components\Section::make('Artworks in this collection')
                 ->schema([
                     Forms\Components\Select::make('artworks')
-                        // No ->preload(): with 1000+ artworks it rendered every option
-                        // (thumbnail + artist, one query each) on page load and the
-                        // create/edit page ran out of time. Options now load on search.
-                        ->relationship('artworks', 'title', fn ($query) => $query->with('artist'))
+                        // Filament builds BelongsToMany pickers as
+                        //   SELECT DISTINCT artworks.*, artwork_collection.position ... LEFT JOIN pivot
+                        // Postgres cannot DISTINCT over json columns (artworks.tags,
+                        // condition_report), so preloading, searching and loading labels
+                        // all failed with HTTP 500. The picker lists every artwork anyway,
+                        // so the pivot join, its ordering and DISTINCT are dropped here.
+                        // No ->preload() either: 1000+ HTML options is too heavy.
+                        ->relationship('artworks', 'title', function ($query) {
+                            $base = $query->getQuery();
+
+                            // Only the picker queries are LEFT-joined by Filament. When the
+                            // form saves, the same callback gets the real relation query
+                            // (inner join + pivot columns) and must leave it untouched.
+                            if (($base->joins[0]->type ?? null) !== 'left') {
+                                return $query;
+                            }
+
+                            $base->joins    = null;
+                            $base->distinct = false;
+
+                            return $query
+                                ->select('artworks.*')
+                                ->reorder('artworks.title')
+                                ->with('artist');
+                        })
                         ->multiple()
                         ->searchable(['title', 'inventory_id'])
                         ->allowHtml()

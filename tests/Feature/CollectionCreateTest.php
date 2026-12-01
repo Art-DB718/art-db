@@ -40,3 +40,29 @@ it('creates a private collection with artworks from the admin form', function ()
         ->and($collection->owner_user_id)->toBe($user->id)
         ->and($collection->artworks()->count())->toBe(3);
 });
+
+// Filament always adds SELECT DISTINCT for BelongsToMany pickers. Postgres
+// cannot DISTINCT over json columns (artworks.tags, condition_report), so
+// loading labels or search results for the picker returned HTTP 500.
+
+it('loads option labels and search results for the artworks picker', function () {
+    $user = User::factory()->create(['role' => UserRole::Gallery, 'subscription_plan' => 'studio', 'subscription_status' => 'active']);
+    $this->actingAs($user);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    $artist  = Artist::create(['first_name' => 'Rudolf', 'last_name' => 'Fila', 'is_published' => true]);
+    $artwork = Artwork::create(['artist_id' => $artist->id, 'title' => 'Proserpina', 'owner_user_id' => $user->id]);
+
+    // In two collections already — must still come back once.
+    Collection::create(['title' => 'A', 'owner_user_id' => $user->id])->artworks()->attach($artwork->id);
+    Collection::create(['title' => 'B', 'owner_user_id' => $user->id])->artworks()->attach($artwork->id);
+
+    $page = Livewire::test(CreateCollection::class)->set('data.artworks', [$artwork->id]);
+
+    $labels = $page->instance()->getFormSelectOptionLabels('data.artworks');
+    expect($labels)->toHaveCount(1)
+        ->and($labels[0]['label'])->toContain('Proserpina')->toContain('Fila');
+
+    $results = $page->instance()->getFormSelectSearchResults('data.artworks', 'Proser');
+    expect($results)->toHaveCount(1);
+});
