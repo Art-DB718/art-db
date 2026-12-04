@@ -70,7 +70,7 @@ class ArtworkResource extends Resource
                 ->tabs([
 
                 Forms\Components\Tabs\Tab::make('Basic')->schema([
-                    Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                    Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                         Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpan(2),
                         Forms\Components\Select::make('artist_id')
                             ->relationship('artist', 'last_name')
@@ -80,7 +80,7 @@ class ArtworkResource extends Resource
                             ->required()
                             ->visible(fn (): bool => ! auth()->user()?->isArtist())
                             ->createOptionForm([
-                                Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                     Forms\Components\TextInput::make('first_name')->required(),
                                     Forms\Components\TextInput::make('last_name')->required(),
                                     Forms\Components\TextInput::make('birth_year')->numeric()
@@ -148,13 +148,13 @@ class ArtworkResource extends Resource
                             Forms\Components\TextInput::make('width_cm')->label('Width')->numeric()->suffix('cm'),
                             Forms\Components\TextInput::make('depth_cm')->label('Depth')->numeric()->suffix('cm'),
                             Forms\Components\TextInput::make('weight_kg')->label('Weight')->numeric()->suffix('kg'),
-                        ])->columns(4),
+                        ])->columns(['default' => 2, 'sm' => 4]),
                     Forms\Components\Fieldset::make('Frame dimensions')
                         ->schema([
                             Forms\Components\TextInput::make('frame_height_cm')->label('Height')->numeric()->suffix('cm'),
                             Forms\Components\TextInput::make('frame_width_cm')->label('Width')->numeric()->suffix('cm'),
                             Forms\Components\TextInput::make('frame_depth_cm')->label('Depth')->numeric()->suffix('cm'),
-                        ])->columns(3),
+                        ])->columns(['default' => 1, 'sm' => 3]),
                     Forms\Components\Textarea::make('description')->rows(4)->columnSpanFull(),
                     Forms\Components\Textarea::make('damage_notes')
                         ->label('Damage / condition notes')
@@ -174,13 +174,13 @@ class ArtworkResource extends Resource
                         Forms\Components\TextInput::make('edition_number')->numeric(),
                         Forms\Components\TextInput::make('edition_total')->numeric(),
                         Forms\Components\TextInput::make('edition_notes')->placeholder('AP, 1/10, etc.'),
-                    ])->columns(3),
+                    ])->columns(['default' => 1, 'sm' => 3]),
                     Forms\Components\Fieldset::make('Signature')->schema([
                         Forms\Components\Toggle::make('is_signed'),
                         Forms\Components\Toggle::make('is_dated'),
                         Forms\Components\Toggle::make('is_framed'),
                         Forms\Components\Textarea::make('signature_description')->columnSpanFull()->rows(2),
-                    ])->columns(3),
+                    ])->columns(['default' => 1, 'sm' => 3]),
                 ]),
 
                 Forms\Components\Tabs\Tab::make('Pricing')->schema([
@@ -195,7 +195,7 @@ class ArtworkResource extends Resource
                                 ->options(['EUR' => 'EUR', 'USD' => 'USD', 'GBP' => 'GBP', 'CZK' => 'CZK'])
                                 ->default('EUR'),
                             Forms\Components\Toggle::make('price_on_request')->label('Price on request'),
-                        ])->columns(3),
+                        ])->columns(['default' => 1, 'sm' => 3]),
 
                     Forms\Components\Fieldset::make('Acquisition')
                         ->visible(fn (): bool => ! auth()->user()?->isArtist())
@@ -215,7 +215,7 @@ class ArtworkResource extends Resource
                                 ->prefix('€')
                                 ->step('0.01')
                                 ->helperText('Optional — declared value for insurance / loan agreements.'),
-                        ])->columns(3),
+                        ])->columns(['default' => 1, 'sm' => 3]),
                 ]),
 
                 Forms\Components\Tabs\Tab::make('History')->schema([
@@ -250,7 +250,7 @@ class ArtworkResource extends Resource
                                 ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
                                 ->openable()
                                 ->downloadable(),
-                        ])->columns(['default' => 1, 'md' => 2]),
+                        ])->columns(['default' => 1, 'lg' => 2]),
                 ]),
 
                 Forms\Components\Tabs\Tab::make('Location & Images')->schema([
@@ -259,7 +259,7 @@ class ArtworkResource extends Resource
                         ->searchable()
                         ->preload()
                         ->createOptionForm([
-                            Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                            Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                 Forms\Components\TextInput::make('name')
                                     ->required()->maxLength(255)->columnSpan(2),
                                 Forms\Components\Select::make('type')
@@ -332,7 +332,7 @@ class ArtworkResource extends Resource
                                             ->rows(3)
                                             ->columnSpanFull()
                                             ->placeholder('What was restored, scope of work, materials used, observations…'),
-                                    ])->columns(['default' => 1, 'md' => 2]),
+                                    ])->columns(['default' => 1, 'lg' => 2]),
 
                                 Forms\Components\Fieldset::make('Restorer contact')
                                     ->schema([
@@ -348,7 +348,7 @@ class ArtworkResource extends Resource
                                             ->label('Phone')
                                             ->tel()
                                             ->maxLength(255),
-                                    ])->columns(['default' => 1, 'md' => 2]),
+                                    ])->columns(['default' => 1, 'lg' => 2]),
 
                                 Forms\Components\FileUpload::make('documents')
                                     ->label('Documents')
@@ -431,7 +431,7 @@ class ArtworkResource extends Resource
                             self::crT($get, 'form.metadata.section')
                         )
                             ->schema([
-                                Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                     Forms\Components\Select::make('condition_report.stage')
                                         ->label(fn (Forms\Get $get): string => self::crT($get, 'form.metadata.stage'))
                                         ->helperText(fn (Forms\Get $get): string => self::crT($get, 'form.metadata.stage_help'))
@@ -471,7 +471,7 @@ class ArtworkResource extends Resource
                                 self::crT($get, 'form.exhibition.section_desc')
                             )
                             ->schema([
-                                Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                     Forms\Components\Select::make('condition_report.exhibition_id')
                                         ->label(fn (Forms\Get $get): string => self::crT($get, 'form.exhibition.pick'))
                                         ->options(fn ($record) => $record?->exhibitions()->pluck('title', 'exhibitions.id')->toArray() ?? [])
@@ -520,7 +520,7 @@ class ArtworkResource extends Resource
                             self::crT($get, 'form.install_transport.section')
                         )
                             ->schema([
-                                Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                     Forms\Components\Toggle::make('condition_report.installation_per_agreement')
                                         ->label(fn (Forms\Get $get): string => self::crT($get, 'form.install_transport.install_toggle')),
                                     Forms\Components\Toggle::make('condition_report.transport_per_agreement')
@@ -550,7 +550,7 @@ class ArtworkResource extends Resource
                                         'body',
                                         self::crLang($get),
                                     ))
-                                    ->columns(['default' => 1, 'md' => 2])
+                                    ->columns(['default' => 1, 'lg' => 2])
                                     ->bulkToggleable(),
                                 Forms\Components\Textarea::make('condition_report.body_notes')
                                     ->label(fn (Forms\Get $get): string => self::crT($get, 'form.body_frame.body_notes'))
@@ -569,7 +569,7 @@ class ArtworkResource extends Resource
                                         'frame',
                                         self::crLang($get),
                                     ))
-                                    ->columns(['default' => 1, 'md' => 2])
+                                    ->columns(['default' => 1, 'lg' => 2])
                                     ->bulkToggleable(),
                                 Forms\Components\Textarea::make('condition_report.frame_notes')
                                     ->label(fn (Forms\Get $get): string => self::crT($get, 'form.body_frame.frame_notes'))
@@ -598,7 +598,7 @@ class ArtworkResource extends Resource
                             self::crT($get, 'form.handover.section')
                         )
                             ->schema([
-                                Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                     Forms\Components\TextInput::make('condition_report.checked_by')
                                         ->label(fn (Forms\Get $get): string => self::crT($get, 'form.handover.checked_by'))
                                         ->maxLength(255),
@@ -1032,7 +1032,7 @@ class ArtworkResource extends Resource
                             ->live(),
                         Forms\Components\Fieldset::make('New buyer')
                             ->visible(fn (Forms\Get $get): bool => (bool) $get('create_new_buyer'))
-                            ->columns(['default' => 1, 'md' => 2])
+                            ->columns(['default' => 1, 'lg' => 2])
                             ->schema([
                                 Forms\Components\TextInput::make('new_first_name')
                                     ->label('First name')->maxLength(255),
@@ -1127,7 +1127,7 @@ class ArtworkResource extends Resource
                         ->modalDescription('Pick which sections show on each artwork page + how the selected works are ordered.')
                         ->modalSubmitActionLabel('Create PDF')
                         ->form([
-                            Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                            Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                 Forms\Components\Select::make('per_page')
                                     ->label('Artworks per page')
                                     ->options([
@@ -1154,7 +1154,7 @@ class ArtworkResource extends Resource
                                     ->default('artist')
                                     ->required(),
                             ]),
-                            Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                            Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                 Forms\Components\Toggle::make('show_price')
                                     ->label('Show price')
                                     ->default(true),
