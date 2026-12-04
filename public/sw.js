@@ -12,7 +12,7 @@
  * Bump SW_VERSION whenever cache keys need to be invalidated across deploys.
  */
 
-const SW_VERSION = 'v1';
+const SW_VERSION = 'v2';
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.1.0/workbox-sw.js');
 
