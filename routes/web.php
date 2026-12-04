@@ -160,42 +160,44 @@ Route::middleware('auth')->group(function () {
     Route::post('/artworks/{artwork:slug}/like', [MyCollectionController::class, 'toggleLike'])->name('artworks.like');
     Route::post('/artworks/{artwork:slug}/save', [MyCollectionController::class, 'toggleSave'])->name('artworks.save');
 
+    // Tlačové dokumenty smie otvoriť len vlastník záznamu alebo admin.
+    Route::middleware(\App\Http\Middleware\EnsureOwnsPrintable::class)->group(function () {
     // Tlačiteľný HTML náhľad faktúry — otvára sa v novom okne, auto-print.
     Route::get('/prints/sale/{sale}', function (\App\Models\Sale $sale) {
         $sale->load(['buyer', 'lineItems.artwork.artist']);
 
         return view('prints.invoice', [
             'sale'     => $sale,
-            'settings' => \App\Models\InvoiceSetting::current(),
+            'settings' => \App\Models\InvoiceSetting::forOwnerOf($sale),
         ]);
-    })->name('sales.print');
+    })->name('sales.print')->whereNumber('sale'); // bez toho by zachytila aj /prints/sale/{id}.pdf
 
     // Tlačiteľné pohľady pre Artwork: karta diela, certifikát, štítok.
     Route::get('/prints/artwork/{artwork}/card', function (\App\Models\Artwork $artwork) {
         return view('prints.artwork-card', [
             'artwork'  => $artwork->load(['artist', 'medium', 'genre']),
-            'settings' => \App\Models\InvoiceSetting::current(),
+            'settings' => \App\Models\InvoiceSetting::forOwnerOf($artwork),
         ]);
     })->name('artworks.print.card');
 
     Route::get('/prints/artwork/{artwork}/certificate', function (\App\Models\Artwork $artwork) {
         return view('prints.artwork-certificate', [
             'artwork'  => $artwork->load(['artist', 'medium']),
-            'settings' => \App\Models\InvoiceSetting::current(),
+            'settings' => \App\Models\InvoiceSetting::forOwnerOf($artwork),
         ]);
     })->name('artworks.print.certificate');
 
     Route::get('/prints/artwork/{artwork}/label', function (\App\Models\Artwork $artwork) {
         return view('prints.artwork-label', [
             'artwork'  => $artwork->load(['artist', 'medium']),
-            'settings' => \App\Models\InvoiceSetting::current(),
+            'settings' => \App\Models\InvoiceSetting::forOwnerOf($artwork),
         ]);
     })->name('artworks.print.label');
 
     Route::get('/prints/artwork/{artwork}/maintenance', function (\App\Models\Artwork $artwork) {
         return view('prints.artwork-maintenance', [
             'artwork'  => $artwork->load(['artist', 'medium', 'maintenances']),
-            'settings' => \App\Models\InvoiceSetting::current(),
+            'settings' => \App\Models\InvoiceSetting::forOwnerOf($artwork),
         ]);
     })->name('artworks.print.maintenance');
 
@@ -206,6 +208,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/prints/artwork/{artwork}/label.pdf',      [PrintController::class, 'artworkLabel'])->name('artworks.pdf.label');
     Route::get('/prints/artwork/{artwork}/maintenance.pdf',[PrintController::class, 'artworkMaintenance'])->name('artworks.pdf.maintenance');
     Route::get('/prints/artwork/{artwork}/condition-report.pdf', [PrintController::class, 'artworkConditionReport'])->name('artworks.pdf.condition-report');
+    });
 });
 
 require __DIR__.'/auth.php';

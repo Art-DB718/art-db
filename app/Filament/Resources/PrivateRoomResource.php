@@ -575,7 +575,7 @@ class PrivateRoomResource extends Resource
 
         $url = e($record->publicUrl());
 
-        $settings = \App\Models\InvoiceSetting::current();
+        $settings = \App\Models\InvoiceSetting::forOwnerOf($record);
 
         // Meno galérie: Gallery vlastnená autorom roomu; fallback na
         // company_name z invoice settings, potom na app.name.

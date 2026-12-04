@@ -72,7 +72,7 @@ class PrivateRoomController extends Controller
         );
 
         // Mail galérii.
-        $settings = InvoiceSetting::current();
+        $settings = InvoiceSetting::forOwnerOf($room);
         $to = $settings->email ?: config('mail.from.address');
 
         $artwork = ($data['artwork_id'] ?? null)
@@ -102,7 +102,7 @@ class PrivateRoomController extends Controller
 
     protected function notifyGalleryOfFirstView(PrivateRoom $room): void
     {
-        $settings = InvoiceSetting::current();
+        $settings = InvoiceSetting::forOwnerOf($room);
         $to = $settings->email ?: config('mail.from.address');
 
         $clientLabel = $room->recipient_name

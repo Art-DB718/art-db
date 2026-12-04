@@ -13,7 +13,7 @@ class PlatformController extends Controller
     public function index(): View
     {
         return view('public.platform.index', [
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::platform(),
             'counts'   => [
                 'artworks'    => Artwork::where('is_published', true)->count(),
                 'artists'     => Artist::where('is_published', true)->count(),
@@ -25,21 +25,21 @@ class PlatformController extends Controller
     public function gallery(): View
     {
         return view('public.platform.gallery', [
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::platform(),
         ]);
     }
 
     public function artist(): View
     {
         return view('public.platform.artist', [
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::platform(),
         ]);
     }
 
     public function collector(): View
     {
         return view('public.platform.collector', [
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::platform(),
         ]);
     }
 }

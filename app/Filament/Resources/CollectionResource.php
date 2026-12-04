@@ -222,7 +222,7 @@ class CollectionResource extends Resource
                             $artworks = $record->artworks()->with(['artist', 'medium', 'genre'])->get();
                             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('prints.artwork-catalogue-pdf', [
                                 'artworks' => $artworks,
-                                'settings' => \App\Models\InvoiceSetting::current(),
+                                'settings' => \App\Models\InvoiceSetting::forOwnerOf($record),
                             ])->setPaper('a4');
                             $name = 'catalogue-'.\Illuminate\Support\Str::slug($record->title).'-'.now()->format('Ymd').'.pdf';
                             return response()->streamDownload(fn () => print($pdf->output()), $name);
@@ -233,7 +233,7 @@ class CollectionResource extends Resource
                         ->icon('heroicon-m-document-text')
                         ->action(function (Collection $record) {
                             $artworks = $record->artworks()->with(['artist', 'medium', 'genre'])->get();
-                            $settings = \App\Models\InvoiceSetting::current();
+                            $settings = \App\Models\InvoiceSetting::forOwnerOf($record);
                             $size = match ($settings->card_size ?? 'a4') {
                                 'a5' => 'a5', 'letter' => 'letter', default => 'a4',
                             };
@@ -250,7 +250,7 @@ class CollectionResource extends Resource
                         ->icon('heroicon-m-tag')
                         ->action(function (Collection $record) {
                             $artworks = $record->artworks()->with(['artist', 'medium'])->get();
-                            $settings = \App\Models\InvoiceSetting::current();
+                            $settings = \App\Models\InvoiceSetting::forOwnerOf($record);
                             $size = match ($settings->label_size ?? 'standard') {
                                 'small'    => [0, 0, 60  * 2.834, 40  * 2.834],
                                 'large'    => [0, 0, 105 * 2.834, 70  * 2.834],

@@ -211,7 +211,7 @@ class ArtworkController extends Controller
 
         // Resolve recipient — artwork owner, or fall back to gallery contact email.
         $recipientUserId = $artwork->owner_user_id;
-        $settings        = InvoiceSetting::current();
+        $settings        = InvoiceSetting::forUser($recipientUserId);
         $fallbackEmail   = $settings->email ?: config('mail.from.address');
 
         // Create the Inquiry record. Filament inbox will pick it up automatically.

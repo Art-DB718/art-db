@@ -149,7 +149,7 @@
 
             <p class="text-center text-sm text-gray-500 mt-10">
                 Need more? <strong>Enterprise</strong> — multi-gallery, museum-scale storage, custom SLA.
-                <a href="mailto:{{ optional(\App\Models\InvoiceSetting::current())->email ?: config('mail.from.address') }}" class="underline hover:no-underline">Contact us</a>.
+                <a href="mailto:{{ optional(\App\Models\InvoiceSetting::platform())->email ?: config('mail.from.address') }}" class="underline hover:no-underline">Contact us</a>.
             </p>
         </div>
     </section>

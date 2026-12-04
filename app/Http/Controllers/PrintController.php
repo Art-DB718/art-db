@@ -55,8 +55,8 @@ class PrintController extends Controller
 
         $pdf = Pdf::loadView('prints.artwork-card-pdf', [
             'artwork'  => $artwork,
-            'settings' => InvoiceSetting::current(),
-        ])->setPaper($this->cardPaperSize());
+            'settings' => $settings = InvoiceSetting::forOwnerOf($artwork),
+        ])->setPaper($this->cardPaperSize($settings));
 
         return $this->deliver($request, $pdf, $this->fileName('card-'.app()->getLocale(), $artwork));
     }
@@ -68,7 +68,7 @@ class PrintController extends Controller
 
         $pdf = Pdf::loadView('prints.artwork-certificate-pdf', [
             'artwork'  => $artwork,
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::forOwnerOf($artwork),
         ])->setPaper('a4');
 
         return $this->deliver($request, $pdf, $this->fileName('certificate-'.app()->getLocale(), $artwork));
@@ -79,7 +79,7 @@ class PrintController extends Controller
         $this->applyLang($request);
         $artwork->load(['artist', 'medium']);
 
-        $settings = InvoiceSetting::current();
+        $settings = InvoiceSetting::forOwnerOf($artwork);
         $paper = $this->labelPaperSize($settings->label_size ?? 'standard');
 
         $pdf = Pdf::loadView('prints.artwork-label-pdf', [
@@ -97,7 +97,7 @@ class PrintController extends Controller
 
         $pdf = Pdf::loadView('prints.artwork-maintenance-pdf', [
             'artwork'  => $artwork,
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::forOwnerOf($artwork),
         ])->setPaper('a4');
 
         return $this->deliver($request, $pdf, $this->fileName('maintenance-'.app()->getLocale(), $artwork));
@@ -110,7 +110,7 @@ class PrintController extends Controller
 
         $pdf = Pdf::loadView('prints.artwork-condition-report-pdf', [
             'artwork'  => $artwork,
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::forOwnerOf($artwork),
         ])->setPaper('a4');
 
         return $this->deliver($request, $pdf, $this->fileName('condition-report-'.app()->getLocale(), $artwork));
@@ -123,16 +123,16 @@ class PrintController extends Controller
 
         $pdf = Pdf::loadView('prints.invoice-pdf', [
             'sale'     => $sale,
-            'settings' => InvoiceSetting::current(),
+            'settings' => InvoiceSetting::forOwnerOf($sale),
         ])->setPaper('a4');
 
         $name = 'invoice-'.app()->getLocale().'-'.($sale->invoice_number ?? $sale->id).'-'.optional($sale->sale_date)->format('Ymd').'.pdf';
         return $this->deliver($request, $pdf, $name);
     }
 
-    protected function cardPaperSize(): string
+    protected function cardPaperSize(InvoiceSetting $settings): string
     {
-        $size = InvoiceSetting::current()->card_size ?? 'a4';
+        $size = $settings->card_size ?? 'a4';
         return match ($size) {
             'a5'     => 'a5',
             'letter' => 'letter',
