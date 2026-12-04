@@ -42,6 +42,9 @@ class Sale extends Model
                 $next = static::whereYear('created_at', $year)->count() + 1;
                 $m->invoice_number = sprintf('INV-%s-%04d', $year, $next);
             }
+            if (empty($m->owner_user_id) && ($u = auth()->user()) && ! $u->isAdmin()) {
+                $m->owner_user_id = $u->id;
+            }
         });
     }
 
