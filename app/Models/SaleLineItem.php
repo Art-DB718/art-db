@@ -24,6 +24,15 @@ class SaleLineItem extends Model
         static::saving(function ($m) {
             $m->line_total = (float) $m->quantity * (float) $m->unit_price;
         });
+
+        // Keď riadok predaja odkazuje na artwork, prestav jeho status na "Sold".
+        // Beží aj pri edite (zmena artwork_id na iné dielo) — nové dielo sa
+        // označí ako predané; staré nevraciame, lebo neevidujeme predošlý stav.
+        static::saved(function (SaleLineItem $m): void {
+            if ($m->artwork_id) {
+                Artwork::whereKey($m->artwork_id)->update(['status_id' => 4]);
+            }
+        });
     }
 
     public function sale()    { return $this->belongsTo(Sale::class); }
