@@ -27,7 +27,13 @@ class CollectionResource extends Resource
         return $form->schema([
             Forms\Components\TextInput::make('title')->required()->columnSpanFull(),
             Forms\Components\Select::make('parent_id')
-                ->relationship('parent', 'title')
+                ->relationship(
+                    'parent',
+                    'title',
+                    // Collections are strictly private — the picker must
+                    // only ever list the current user's own folders.
+                    fn ($query) => $query->where('owner_user_id', auth()->id())
+                )
                 ->searchable()
                 ->preload()
                 ->label('Parent collection (optional)'),
@@ -91,6 +97,11 @@ class CollectionResource extends Resource
                             $base->joins    = null;
                             $base->distinct = false;
 
+                            // Collections are strictly private: only the
+                            // current user's own artworks appear in the picker,
+                            // without exception.
+                            $query->where('artworks.owner_user_id', auth()->id());
+
                             return $query
                                 ->select('artworks.*')
                                 ->reorder('artworks.title')
@@ -112,7 +123,8 @@ class CollectionResource extends Resource
      */
     protected static function applyArtworkCriteria(Forms\Get $get, Forms\Set $set): void
     {
-        $query = Artwork::query();
+        $query = Artwork::query()->where('owner_user_id', auth()->id());
+
         $hasCriteria = false;
 
         if ($get('filter_medium_id')) {
@@ -289,6 +301,7 @@ class CollectionResource extends Resource
                                 ->options(function (Collection $record) {
                                     $existing = $record->artworks()->pluck('artworks.id')->all();
                                     return Artwork::query()
+                                        ->where('owner_user_id', auth()->id())
                                         ->whereNotIn('id', $existing)
                                         ->orderBy('title')
                                         ->limit(500)
@@ -316,21 +329,45 @@ class CollectionResource extends Resource
                     Tables\Actions\DeleteAction::make(),
                 ]),
             ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    // Move the selected collections to another gallery owner
+                    // (e.g. Kat administers both Schottert Contemporary and
+                    // Roman Fecik Gallery — collections created under the
+                    // wrong account can be transferred without an SSH /
+                    // tinker trip to prod).
+                    Tables\Actions\BulkAction::make('transferOwnership')
+                        ->label('Transfer to another user')
+                        ->icon('heroicon-m-arrow-right-circle')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalDescription('Each selected collection will be re-assigned to the chosen user — they will then see it in their own dashboard and this one will drop it.')
+                        ->form([
+                            Forms\Components\Select::make('owner_user_id')
+                                ->label('Transfer to')
+                                ->required()
+                                ->searchable()
+                                ->options(fn (): array => \App\Models\User::query()
+                                    ->orderBy('email')
+                                    ->get()
+                                    ->mapWithKeys(fn (\App\Models\User $u): array => [
+                                        $u->id => $u->email.' — '.($u->role?->value ?? 'user'),
+                                    ])
+                                    ->all()),
+                        ])
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data): void {
+                            $records->each(fn (Collection $c) => $c->update([
+                                'owner_user_id' => $data['owner_user_id'],
+                            ]));
+                            \Filament\Notifications\Notification::make()
+                                ->title('Transferred '.$records->count().' collection(s)')
+                                ->success()->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
+            ])
             ->defaultSort('position');
-    }
-
-    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
-    {
-        $query = parent::getEloquentQuery();
-
-        $user = auth()->user();
-
-        // Artist a Collector vidia v admine iba vlastné kolekcie.
-        if ($user && ($user->isArtist() || $user->isCollector())) {
-            $query->where('owner_user_id', $user->id);
-        }
-
-        return $query;
     }
 
     public static function getPages(): array
@@ -340,5 +377,20 @@ class CollectionResource extends Resource
             'create' => Pages\CreateCollection::route('/create'),
             'edit'   => Pages\EditCollection::route('/{record}/edit'),
         ];
+    }
+
+    /**
+     * Collections are strictly private per account — the signed-in user sees
+     * ONLY their own collections, with no exception for Admin. This also
+     * means /admin/collections/{id}/edit of a record owned by somebody else
+     * 404s, so direct URL guessing cannot leak another account's folders.
+     * Soft-deleted rows are kept in the result so the Trashed filter still
+     * works for the owner.
+     */
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getEloquentQuery()
+            ->withoutGlobalScopes([\Illuminate\Database\Eloquent\SoftDeletingScope::class])
+            ->where('owner_user_id', auth()->id());
     }
 }
