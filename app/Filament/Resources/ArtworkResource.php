@@ -756,6 +756,18 @@ class ArtworkResource extends Resource
                     ->url(fn (Artwork $record) => Pages\EditArtwork::getUrl(['record' => $record]))
                     ->color('primary'),
                 Tables\Columns\TextColumn::make('year_created')->sortable(),
+                Tables\Columns\TextColumn::make('dimensions')
+                    ->label('Dimensions')
+                    ->state(function (Artwork $record): string {
+                        $parts = array_filter([
+                            $record->height_cm,
+                            $record->width_cm,
+                            $record->depth_cm,
+                        ], fn ($v) => $v !== null && $v !== '');
+                        if (empty($parts)) return '—';
+                        return implode(' × ', array_map(fn ($v) => rtrim(rtrim(number_format((float) $v, 1, '.', ''), '0'), '.'), $parts)).' cm';
+                    })
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('medium.name')->badge()->color('gray'),
                 Tables\Columns\TextColumn::make('status.name')
                     ->badge()
