@@ -1351,7 +1351,15 @@ class ArtworkResource extends Resource
                         ->deselectRecordsAfterCompletion(),
 
                     Tables\Actions\DeleteBulkAction::make(),
-                ]),
+                ])
+                    // The default trigger is a tiny "⋮" icon in the table
+                    // toolbar — on mobile Kat couldn't find it after
+                    // selecting rows. Button + label + primary colour make
+                    // it an obvious call-to-action once something is picked.
+                    ->label('Actions')
+                    ->icon('heroicon-m-bolt')
+                    ->color('primary')
+                    ->button(),
             ])
             ->defaultSort('created_at', 'desc');
     }
