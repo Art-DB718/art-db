@@ -216,7 +216,7 @@ class DesignPrintouts extends Page implements HasForms
      */
     protected function sampleArtwork(string $kind): ?Artwork
     {
-        $query = Artwork::query()->with(['artist', 'medium']);
+        $query = Artwork::query()->workspace()->with(['artist', 'medium']);
 
         if ($kind === 'maintenance') {
             $found = (clone $query)->has('maintenances')->with('maintenances')->first();

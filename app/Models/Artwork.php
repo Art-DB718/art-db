@@ -146,6 +146,15 @@ class Artwork extends Model
     public function genre()       { return $this->belongsTo(Genre::class); }
     public function status()      { return $this->belongsTo(ArtworkStatus::class, 'status_id'); }
     public function location()    { return $this->belongsTo(Location::class); }
+    /**
+     * Artworks the signed-in user may see in the admin workspace: their own,
+     * plus (admins only) ownerless rows and accounts with support access on.
+     */
+    public function scopeWorkspace($query)
+    {
+        return \App\Support\OwnerAccess::apply($query, auth()->user(), $query->qualifyColumn('owner_user_id'));
+    }
+
     public function owner()       { return $this->belongsTo(User::class, 'owner_user_id'); }
 
     public function collections() { return $this->belongsToMany(Collection::class)->withPivot('position')->withTimestamps(); }

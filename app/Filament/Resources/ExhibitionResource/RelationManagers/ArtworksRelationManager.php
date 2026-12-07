@@ -38,6 +38,11 @@ class ArtworksRelationManager extends RelationManager
             ->headerActions([
                 Tables\Actions\AttachAction::make()
                     ->preloadRecordSelect()
+                    // Own works, plus anything already public — never another
+                    // account's unpublished inventory.
+                    ->recordSelectOptionsQuery(fn ($query) => $query->where(fn ($q) => $q
+                        ->where($q->qualifyColumn('owner_user_id'), auth()->id())
+                        ->orWhere($q->qualifyColumn('is_published'), true)))
                     ->recordSelectSearchColumns(['title', 'inventory_id'])
                     ->form(fn (Tables\Actions\AttachAction $action): array => [
                         $action->getRecordSelect(),

@@ -98,6 +98,12 @@ class UserResource extends Resource
                     ->getStateUsing(fn ($record) => filled($record->email_verified_at))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('onboarded_at')->label('Onboarded')->date('d.m.Y')->toggleable(),
+                Tables\Columns\TextColumn::make('support_access_until')
+                    ->label('Support access')
+                    ->formatStateUsing(fn ($state, $record) => $record->hasSupportAccessOn() ? 'until '.$record->support_access_until->format('d.m.Y H:i') : null)
+                    ->placeholder('off')
+                    ->badge()->color('warning')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')->label('Registered')->date('d.m.Y')->sortable(),
             ])
             ->defaultSort('created_at', 'desc')

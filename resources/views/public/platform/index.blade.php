@@ -160,6 +160,8 @@
         </div>
     </section>
 
+    @include('public.platform._privacy')
+
     {{-- OPERATED BY — hardcoded to Art-DB, not pulled from a gallery's
          InvoiceSetting. Previous version showed RFG's details and
          confused users (WJB emailed info@rfg.sk with a platform

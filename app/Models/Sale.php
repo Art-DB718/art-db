@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 class Sale extends Model
 {
     use HasFactory, SoftDeletes;
+    use \App\Models\Concerns\OwnerPrivate;
 
     protected $fillable = [
         'uuid', 'invoice_number', 'buyer_contact_id',

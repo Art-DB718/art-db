@@ -101,6 +101,8 @@ class AdminPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
+            // Persistent: also runs on the panel's Livewire update requests.
+            ->middleware([\App\Http\Middleware\EnforceOwnerScope::class], isPersistent: true)
             ->authMiddleware([
                 Authenticate::class,
                 \App\Http\Middleware\EnforceSubscriptionStatus::class,

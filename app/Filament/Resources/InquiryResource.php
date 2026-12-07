@@ -45,12 +45,14 @@ class InquiryResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $user = auth()->user();
-        // Show only inquiries this user is part of (sent or received). Admin sees all.
+        // Show only inquiries this user is part of (sent or received). Admins
+        // additionally see unassigned ones and those of accounts with support
+        // access on.
         return parent::getEloquentQuery()
-            ->when($user && ! $user->isAdmin(), fn ($q) =>
+            ->when($user, fn ($q) =>
                 $q->where(fn ($q2) => $q2
                     ->where('sender_user_id', $user->id)
-                    ->orWhere('recipient_user_id', $user->id)
+                    ->orWhere(fn ($q3) => \App\Support\OwnerAccess::apply($q3, $user, 'recipient_user_id'))
                 )
             )
             ->with(['sender', 'recipient', 'artwork.artist']);

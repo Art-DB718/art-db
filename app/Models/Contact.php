@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 class Contact extends Model
 {
     use HasFactory, SoftDeletes;
+    use \App\Models\Concerns\OwnerPrivate;
 
     protected $fillable = [
         'uuid', 'first_name', 'last_name', 'organization',

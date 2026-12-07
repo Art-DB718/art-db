@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 class ContactGroup extends Model
 {
     use HasFactory;
+    use \App\Models\Concerns\OwnerPrivate;
 
     protected $fillable = ['uuid', 'parent_id', 'name', 'slug', 'description', 'owner_user_id'];
 

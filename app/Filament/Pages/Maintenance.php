@@ -31,7 +31,7 @@ class Maintenance extends Page implements HasTable
     /** Badge with count of works currently in restoration. */
     public static function getNavigationBadge(): ?string
     {
-        $count = Artwork::query()
+        $count = Artwork::query()->workspace()
             ->whereHas('maintenances', fn ($q) => $q->whereNull('restoration_returned_at'))
             ->count();
 
@@ -46,7 +46,7 @@ class Maintenance extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query(Artwork::query()->has('maintenances')->with(['artist', 'maintenances']))
+            ->query(Artwork::query()->workspace()->has('maintenances')->with(['artist', 'maintenances']))
             ->columns([
                 Tables\Columns\ImageColumn::make('primary_image')->disk('public')->square()->size(50),
                 Tables\Columns\TextColumn::make('inventory_id')->label('Inv. ID')->searchableAccentless()->fontFamily('mono')->size('xs'),

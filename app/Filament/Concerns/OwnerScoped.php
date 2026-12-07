@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * Tenant-scoping for Filament resources whose model carries
- * owner_user_id. Admins see every row; everyone else sees only
- * rows they own. Soft-deleted rows are included so the Trashed
+ * owner_user_id. Everyone sees only rows they own; admins also see
+ * ownerless rows and accounts with support access on (OwnerAccess). Soft-deleted rows are included so the Trashed
  * filter works.
  *
  * Usage: `use OwnerScoped;` in the Resource class. The trait
@@ -28,11 +28,6 @@ trait OwnerScoped
 
     protected static function scopeToOwner(Builder $query): Builder
     {
-        $user = auth()->user();
-        if (! $user || $user->isAdmin()) {
-            return $query;
-        }
-
-        return $query->where('owner_user_id', $user->id);
+        return \App\Support\OwnerAccess::apply($query, auth()->user(), $query->qualifyColumn('owner_user_id'));
     }
 }

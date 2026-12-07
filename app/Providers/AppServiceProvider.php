@@ -33,6 +33,13 @@ class AppServiceProvider extends ServiceProvider
         Artwork::observe(ArtworkObserver::class);
         Artist::observe(ArtistObserver::class);
 
+        // Support access: when an admin reads another account's records in
+        // the admin panel (only possible while that account has support
+        // access on), write it to the owner's log.
+        foreach ([Artwork::class, \App\Models\Collection::class, \App\Models\Exhibition::class, Inquiry::class] as $model) {
+            $model::retrieved(fn ($record) => \App\Support\SupportAccessLogger::seen($record));
+        }
+
         // Web Push notification to the inquiry recipient on first save.
         Inquiry::observe(InquiryObserver::class);
 

@@ -59,6 +59,8 @@
         </div>
     </section>
 
+    @include('public.platform._privacy')
+
     {{-- PRICING --}}
     @php
         $allPlans = config('subscription.plans', []);

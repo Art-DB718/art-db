@@ -7,7 +7,8 @@ use App\Models\Sale;
 use App\Models\User;
 
 // /prints/... documents (certificate, card, label, maintenance and
-// condition reports, invoices) open only for the record's owner or an admin.
+// condition reports, invoices) open only for the record's owner — or for an
+// admin when the owner has support access on or the record has no owner.
 
 beforeEach(function () {
     $this->owner = User::factory()->create(['role' => UserRole::Gallery]);
@@ -36,8 +37,14 @@ it('opens artwork documents for the owner', function (string $route) {
     $this->actingAs($this->owner)->get(route($route, $this->artwork))->assertOk();
 })->with('artwork prints');
 
-it('opens artwork documents for an admin', function () {
+it('hides artwork documents and invoices from an admin until the owner allows support access', function () {
+    $this->actingAs($this->admin)->get(route('artworks.print.certificate', $this->artwork))->assertNotFound();
+    $this->actingAs($this->admin)->get(route('sales.print', $this->sale))->assertNotFound();
+
+    $this->owner->grantSupportAccess(24);
+
     $this->actingAs($this->admin)->get(route('artworks.print.certificate', $this->artwork))->assertOk();
+    $this->actingAs($this->admin)->get(route('sales.print', $this->sale))->assertOk();
 });
 
 it('hides a published artwork\'s documents from a collector', function () {

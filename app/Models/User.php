@@ -61,6 +61,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'trial_ends_at'           => 'datetime',
             'subscription_expires_at' => 'datetime',
             'trial_reminders_sent'    => 'array',
+            'support_access_until'    => 'datetime',
         ];
     }
 
@@ -86,6 +87,24 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     {
         if (! $this->trial_ends_at) return null;
         return max(0, (int) now()->diffInDays($this->trial_ends_at, false));
+    }
+
+    /** Has this account switched on time-limited support access? */
+    public function hasSupportAccessOn(): bool
+    {
+        return $this->support_access_until !== null && $this->support_access_until->isFuture();
+    }
+
+    public function grantSupportAccess(int $hours): void
+    {
+        $this->forceFill(['support_access_until' => now()->addHours($hours)])->save();
+        \App\Support\OwnerAccess::flush();
+    }
+
+    public function revokeSupportAccess(): void
+    {
+        $this->forceFill(['support_access_until' => null])->save();
+        \App\Support\OwnerAccess::flush();
     }
 
     public function isAdmin(): bool

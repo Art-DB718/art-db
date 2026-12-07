@@ -17,6 +17,8 @@ class ArtworksRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            // Only the signed-in owner's works (see Artwork::scopeWorkspace).
+            ->modifyQueryUsing(fn ($query) => $query->workspace())
             ->recordTitleAttribute('title')
             ->columns([
                 Tables\Columns\ImageColumn::make('primary_image')->disk('public')->square()->size(40),

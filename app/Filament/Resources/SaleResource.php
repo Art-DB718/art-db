@@ -99,7 +99,7 @@ class SaleResource extends Resource
                         ->schema([
                             Forms\Components\Select::make('artwork_id')
                                 ->label('Artwork')
-                                ->relationship('artwork', 'title')
+                                ->relationship('artwork', 'title', fn ($query) => $query->workspace())
                                 ->searchable(['title', 'inventory_id'])
                                 ->preload()
                                 ->live()

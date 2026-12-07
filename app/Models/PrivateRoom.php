@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 class PrivateRoom extends Model
 {
     use HasFactory, SoftDeletes;
+    use \App\Models\Concerns\OwnerPrivate;
 
     protected $fillable = [
         'uuid', 'title', 'slug', 'token',

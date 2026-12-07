@@ -1386,9 +1386,9 @@ class ArtworkResource extends Resource
         // Isolated per-tenant workspace: every non-admin user sees only
         // artworks they uploaded themselves. Public web still shows the
         // union of all published artworks across tenants.
-        if ($user && ! $user->isAdmin()) {
-            $query->where('owner_user_id', $user->id);
-        }
+        // Admins are held to the same rule, widened only by support access
+        // the owner has switched on (see OwnerAccess).
+        \App\Support\OwnerAccess::apply($query, $user, $query->qualifyColumn('owner_user_id'));
 
         return $query;
     }

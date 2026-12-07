@@ -73,6 +73,7 @@ class PrivateRoomResource extends Resource
                                 ->label('Filter by collection')
                                 ->dehydrated(false)
                                 ->options(fn () => \App\Models\Collection::query()
+                                    ->where('owner_user_id', auth()->id())
                                     ->orderBy('title')->pluck('title', 'id')->all())
                                 ->searchable()
                                 ->preload()
@@ -103,13 +104,13 @@ class PrivateRoomResource extends Resource
                                     if ($mediumId = $get('filter_medium_id')) {
                                         $query->where('medium_id', $mediumId);
                                     }
-                                    return $query->with(['artist', 'medium']);
+                                    return $query->workspace()->with(['artist', 'medium']);
                                 },
                             )
                             ->multiple()
                             // Search matches title, inventory ID and artist name.
                             ->getSearchResultsUsing(function (string $search) {
-                                return Artwork::query()
+                                return Artwork::query()->workspace()
                                     ->with('artist')
                                     ->where(function ($q) use ($search) {
                                         $like = '%'.$search.'%';

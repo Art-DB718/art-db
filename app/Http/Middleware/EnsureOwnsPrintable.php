@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Models\Artwork;
 use App\Models\Sale;
+use App\Support\OwnerAccess;
+use App\Support\SupportAccessLogger;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -11,8 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Guards the /prints/... routes: certificates, cards, labels, maintenance
  * and condition reports, and invoices may only be opened by the record's
- * owner or a platform admin. Everyone else gets a 404, so the response
- * does not reveal whether the record exists.
+ * owner — or by a platform admin when the record has no owner or its
+ * owner has support access switched on (OwnerAccess). Everyone else gets
+ * a 404, so the response does not reveal whether the record exists.
  */
 class EnsureOwnsPrintable
 {
@@ -27,10 +30,11 @@ class EnsureOwnsPrintable
                 continue;
             }
 
-            $ownsIt = $user && $record->owner_user_id !== null
-                && (int) $record->owner_user_id === (int) $user->id;
+            abort_unless(OwnerAccess::can($user, $record->owner_user_id), 404);
 
-            abort_unless($user && ($user->isAdmin() || $ownsIt), 404);
+            // The record was loaded by route binding, before this request
+            // was known to be a print route — log the support view here.
+            SupportAccessLogger::seen($record);
         }
 
         return $next($request);
