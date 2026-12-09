@@ -82,6 +82,37 @@ class Register extends BaseRegister
             $this->handleArtistProfileMatch($user, $data['name'] ?? '');
         }
 
+        // Filament's parent handler dispatches the Registered event, which
+        // drives the verify-email mail. Resend that mail explicitly here
+        // inside a try/catch so a broken mail config (wrong RESEND key,
+        // unverified FROM domain, …) surfaces as a persistent error toast
+        // AND as a dedicated log line instead of silently failing. Without
+        // this, Filament swallows the throw and the user just sees "please
+        // check your inbox".
+        try {
+            $user->sendEmailVerificationNotification();
+            logger()->info('register.verify_mail.sent', [
+                'user_id' => $user->id,
+                'email'   => $user->email,
+                'mailer'  => config('mail.default'),
+                'from'    => config('mail.from.address'),
+            ]);
+        } catch (\Throwable $e) {
+            logger()->error('register.verify_mail.failed', [
+                'user_id' => $user->id,
+                'email'   => $user->email,
+                'mailer'  => config('mail.default'),
+                'from'    => config('mail.from.address'),
+                'error'   => $e->getMessage(),
+            ]);
+            Notification::make()
+                ->title('Verification e-mail could not be sent')
+                ->body('Your account was created, but we could not send the verification e-mail ('.$e->getMessage().'). An administrator has been notified.')
+                ->danger()
+                ->persistent()
+                ->send();
+        }
+
         return $user;
     }
 
