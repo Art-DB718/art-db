@@ -11,6 +11,9 @@ use App\Observers\ArtworkObserver;
 use App\Observers\InquiryObserver;
 use App\Support\SearchNormalizer;
 use Filament\Tables\Columns\Column;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -42,6 +45,18 @@ class AppServiceProvider extends ServiceProvider
 
         // Web Push notification to the inquiry recipient on first save.
         Inquiry::observe(InquiryObserver::class);
+
+        // Laravel 11 dropped the stock EventServiceProvider, so the
+        // Registered → SendEmailVerificationNotification binding that
+        // old Laravel installs ship with is NOT auto-registered here.
+        // Without this line the `event(new Registered($user))` call
+        // inside Filament's base Register handler silently drops the
+        // verification mail on the floor, and the only reason a newly
+        // signed-up user ever got one was the explicit resend we do in
+        // app/Filament/Pages/Auth/Register.php — register the listener
+        // so stock Laravel paths (artisan tinker, custom flows) work
+        // the same.
+        Event::listen(Registered::class, SendEmailVerificationNotification::class);
 
         // Every Filament table column across the admin is show/hide-able by
         // default — renders the "Toggle columns" button in the table toolbar

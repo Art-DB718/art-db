@@ -34,6 +34,49 @@ class MailHealth extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('resendVerify')
+                ->label('Resend verify e-mail')
+                ->icon('heroicon-m-shield-check')
+                ->color('warning')
+                ->form([
+                    Forms\Components\TextInput::make('email')
+                        ->label('User e-mail')
+                        ->email()
+                        ->required()
+                        ->helperText('Must be an existing user. Re-triggers the sign-up verification notification.'),
+                ])
+                ->action(function (array $data): void {
+                    $user = \App\Models\User::where('email', $data['email'])->first();
+                    if (! $user) {
+                        Notification::make()
+                            ->title('No user with that e-mail')
+                            ->danger()->send();
+                        return;
+                    }
+                    if ($user->hasVerifiedEmail()) {
+                        Notification::make()
+                            ->title('Already verified')
+                            ->body('No need to send — this account\'s e-mail was already verified.')
+                            ->warning()->send();
+                        return;
+                    }
+                    try {
+                        $user->sendEmailVerificationNotification();
+                        logger()->info('mail_health.verify.resent', ['user_id' => $user->id, 'email' => $user->email]);
+                        Notification::make()
+                            ->title('Verify e-mail re-sent to '.$user->email)
+                            ->success()->send();
+                    } catch (\Throwable $e) {
+                        logger()->error('mail_health.verify.resend_failed', [
+                            'user_id' => $user->id, 'email' => $user->email, 'error' => $e->getMessage(),
+                        ]);
+                        Notification::make()
+                            ->title('Resend failed')
+                            ->body($e->getMessage())
+                            ->danger()->persistent()->send();
+                    }
+                }),
+
             Action::make('sendTest')
                 ->label('Send test e-mail')
                 ->icon('heroicon-m-paper-airplane')
