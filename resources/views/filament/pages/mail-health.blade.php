@@ -75,6 +75,70 @@
         </div>
 
         <div class="fi-section rounded-xl bg-white dark:bg-gray-900 shadow ring-1 ring-gray-950/5 dark:ring-white/10 p-6">
+            <div class="flex items-baseline justify-between mb-4">
+                <h2 class="text-lg font-semibold">Unverified users</h2>
+                <span class="text-sm text-gray-500 dark:text-gray-400">
+                    @if ($unverifiedTotal === 0)
+                        Everyone's verified — nothing to resend.
+                    @else
+                        {{ $unverifiedTotal }} total
+                        @if ($unverifiedTotal > $unverified->count())
+                            (showing {{ $unverified->count() }} most recent)
+                        @endif
+                    @endif
+                </span>
+            </div>
+
+            @if ($unverified->isEmpty())
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                    No pending verifications. Every account on art-db.org has clicked the link in their verify e-mail.
+                </p>
+            @else
+                <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                    Accounts whose e-mail was never verified. Some may have simply not clicked the link, others may have been affected by the earlier broken verify-flow — a resend costs nothing and fixes both.
+                </p>
+                <div class="overflow-x-auto -mx-6">
+                    <table class="min-w-full text-sm">
+                        <thead class="text-xs uppercase text-gray-500 dark:text-gray-400">
+                            <tr>
+                                <th class="px-6 py-2 text-left font-medium">E-mail</th>
+                                <th class="px-6 py-2 text-left font-medium">Name</th>
+                                <th class="px-6 py-2 text-left font-medium">Role</th>
+                                <th class="px-6 py-2 text-left font-medium">Signed up</th>
+                                <th class="px-6 py-2 text-right font-medium"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-white/5">
+                            @foreach ($unverified as $u)
+                                <tr>
+                                    <td class="px-6 py-2 font-mono">{{ $u->email }}</td>
+                                    <td class="px-6 py-2">{{ $u->name }}</td>
+                                    <td class="px-6 py-2">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs bg-gray-100 dark:bg-white/10">
+                                            {{ $u->role?->value ?? '—' }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-2 text-gray-500 dark:text-gray-400">
+                                        {{ $u->created_at?->diffForHumans() }}
+                                    </td>
+                                    <td class="px-6 py-2 text-right">
+                                        <button
+                                            type="button"
+                                            wire:click="resendForUser({{ $u->id }})"
+                                            class="inline-flex items-center px-2.5 py-1.5 rounded text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white"
+                                        >
+                                            Resend verify
+                                        </button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+
+        <div class="fi-section rounded-xl bg-white dark:bg-gray-900 shadow ring-1 ring-gray-950/5 dark:ring-white/10 p-6">
             <h2 class="text-lg font-semibold mb-2">If verify-email doesn't arrive after sign-up</h2>
             <ol class="list-decimal list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300">
                 <li>Click <strong>Send test e-mail</strong> top-right — if nothing arrives, the problem is at the mail provider, not in the registration flow.</li>

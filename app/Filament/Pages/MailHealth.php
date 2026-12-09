@@ -120,6 +120,16 @@ class MailHealth extends Page
     {
         $resendKey = (string) config('services.resend.key', '');
 
+        // Any account whose e-mail was never verified is a potential victim of
+        // the two fixes above (listener missing + wrong verify route).
+        // Load up to 50 most-recent unverified rows so Kat can see who's
+        // stuck and resend in one click from this page.
+        $unverified = \App\Models\User::query()
+            ->whereNull('email_verified_at')
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get(['id', 'name', 'email', 'role', 'created_at']);
+
         return [
             'mailer'     => (string) config('mail.default'),
             'from'       => [
@@ -133,6 +143,44 @@ class MailHealth extends Page
             ],
             'appUrl'     => (string) config('app.url'),
             'queueConn'  => (string) config('queue.default'),
+            'unverified' => $unverified,
+            'unverifiedTotal' => \App\Models\User::query()
+                ->whereNull('email_verified_at')->count(),
         ];
+    }
+
+    /**
+     * Livewire action behind the "Resend" button on each unverified row.
+     * Keeping it as a page method rather than a Filament table row-action
+     * means the list stays dead-simple (plain HTML, no table scaffolding),
+     * and the toast + logger line reuse the same shape as the header
+     * "Resend verify e-mail" action.
+     */
+    public function resendForUser(int $userId): void
+    {
+        $user = \App\Models\User::find($userId);
+        if (! $user) {
+            Notification::make()->title('User not found')->danger()->send();
+            return;
+        }
+        if ($user->hasVerifiedEmail()) {
+            Notification::make()->title('Already verified')->warning()->send();
+            return;
+        }
+        try {
+            $user->sendEmailVerificationNotification();
+            logger()->info('mail_health.verify.resent', ['user_id' => $user->id, 'email' => $user->email]);
+            Notification::make()
+                ->title('Verify e-mail re-sent to '.$user->email)
+                ->success()->send();
+        } catch (\Throwable $e) {
+            logger()->error('mail_health.verify.resend_failed', [
+                'user_id' => $user->id, 'email' => $user->email, 'error' => $e->getMessage(),
+            ]);
+            Notification::make()
+                ->title('Resend failed')
+                ->body($e->getMessage())
+                ->danger()->persistent()->send();
+        }
     }
 }
