@@ -10,9 +10,11 @@ use App\Observers\ArtistObserver;
 use App\Observers\ArtworkObserver;
 use App\Observers\InquiryObserver;
 use App\Support\SearchNormalizer;
+use Filament\Facades\Filament;
 use Filament\Tables\Columns\Column;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -57,6 +59,17 @@ class AppServiceProvider extends ServiceProvider
         // so stock Laravel paths (artisan tinker, custom flows) work
         // the same.
         Event::listen(Registered::class, SendEmailVerificationNotification::class);
+
+        // Laravel's VerifyEmail notification generates the signed URL via
+        // route('verification.verify'), but Filament's panel registers its
+        // own route under filament.admin.auth.email-verification.verify —
+        // the stock name does not exist, so sending the mail throws
+        // "Route [verification.verify] not defined.". Re-point the URL
+        // builder at the admin panel's own signed URL helper so the link
+        // in the mail actually resolves.
+        VerifyEmail::createUrlUsing(function ($notifiable): string {
+            return Filament::getPanel('admin')->getVerifyEmailUrl($notifiable);
+        });
 
         // Every Filament table column across the admin is show/hide-able by
         // default — renders the "Toggle columns" button in the table toolbar
