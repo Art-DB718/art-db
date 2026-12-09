@@ -4,10 +4,28 @@
     /** @var array{present: bool, length: int, prefix: ?string} $resendKey */
     /** @var string $appUrl */
     /** @var string $queueConn */
+    /** @var array $funnel */
+    /** @var \Illuminate\Support\Collection $failedAttempts */
 
     $mailerOk = in_array($mailer, ['resend', 'smtp', 'ses', 'postmark', 'mailgun'], true);
     $fromOk   = $from['address'] !== 'hello@example.com' && str_contains($from['address'], '@');
     $keyOk    = ($mailer !== 'resend') || $resendKey['present'];
+
+    $renderFunnel = function (array $f, string $label): string {
+        $dropPre  = max($f['attempts'] - $f['accounts'], 0);
+        $dropPost = max($f['accounts'] - $f['verified'], 0);
+        return sprintf(
+            '<div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+                <div><div class="text-gray-500 dark:text-gray-400 text-xs uppercase">%s · Attempts</div><div class="text-2xl font-semibold">%d</div></div>
+                <div><div class="text-gray-500 dark:text-gray-400 text-xs uppercase">Failed validation</div><div class="text-2xl font-semibold text-amber-600 dark:text-amber-400">%d</div></div>
+                <div><div class="text-gray-500 dark:text-gray-400 text-xs uppercase">Other failure</div><div class="text-2xl font-semibold text-rose-600 dark:text-rose-400">%d</div></div>
+                <div><div class="text-gray-500 dark:text-gray-400 text-xs uppercase">Accounts created</div><div class="text-2xl font-semibold">%d</div></div>
+                <div><div class="text-gray-500 dark:text-gray-400 text-xs uppercase">Verified</div><div class="text-2xl font-semibold text-emerald-600 dark:text-emerald-400">%d</div></div>
+            </div>',
+            $label,
+            $f['attempts'], $f['failed_validation'], $f['failed_other'], $f['accounts'], $f['verified']
+        );
+    };
 @endphp
 
 <x-filament-panels::page>
@@ -72,6 +90,67 @@
                     <dd class="mt-1 font-mono text-base">{{ $queueConn }}</dd>
                 </div>
             </dl>
+        </div>
+
+        <div class="fi-section rounded-xl bg-white dark:bg-gray-900 shadow ring-1 ring-gray-950/5 dark:ring-white/10 p-6 space-y-6">
+            <div>
+                <h2 class="text-lg font-semibold mb-1">Signup funnel</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                    Gap between <em>Attempts</em> and <em>Accounts created</em> = people who submitted the form but never got a row (validation or server error).
+                    Gap between <em>Accounts created</em> and <em>Verified</em> = people who have a row but never clicked the verify link in the mail.
+                </p>
+                <div class="space-y-4">
+                    {!! $renderFunnel($funnel['last7'],  'Last 7 days')  !!}
+                    {!! $renderFunnel($funnel['last30'], 'Last 30 days') !!}
+                </div>
+            </div>
+
+            @if ($failedAttempts->isNotEmpty())
+                <div>
+                    <h3 class="text-base font-semibold mb-2">Recent failed attempts ({{ $failedAttempts->count() }})</h3>
+                    <div class="overflow-x-auto -mx-6">
+                        <table class="min-w-full text-sm">
+                            <thead class="text-xs uppercase text-gray-500 dark:text-gray-400">
+                                <tr>
+                                    <th class="px-6 py-2 text-left font-medium">When</th>
+                                    <th class="px-6 py-2 text-left font-medium">E-mail</th>
+                                    <th class="px-6 py-2 text-left font-medium">Status</th>
+                                    <th class="px-6 py-2 text-left font-medium">Reason</th>
+                                    <th class="px-6 py-2 text-left font-medium">IP</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-white/5">
+                                @foreach ($failedAttempts as $a)
+                                    @php
+                                        $errs = $a->errors ?? [];
+                                        $summary = collect($errs)
+                                            ->map(fn ($v, $k) => $k.': '.(is_array($v) ? implode('; ', $v) : (string) $v))
+                                            ->implode(' · ');
+                                    @endphp
+                                    <tr>
+                                        <td class="px-6 py-2 text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                                            {{ $a->created_at?->diffForHumans() }}
+                                        </td>
+                                        <td class="px-6 py-2 font-mono">{{ $a->email ?: '—' }}</td>
+                                        <td class="px-6 py-2">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs
+                                                {{ $a->status === 'failed_validation' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200' }}">
+                                                {{ $a->status }}
+                                            </span>
+                                        </td>
+                                        <td class="px-6 py-2 text-xs text-gray-600 dark:text-gray-300 truncate max-w-md">
+                                            {{ $summary ?: '—' }}
+                                        </td>
+                                        <td class="px-6 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
+                                            {{ $a->ip ?: '—' }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
         </div>
 
         <div class="fi-section rounded-xl bg-white dark:bg-gray-900 shadow ring-1 ring-gray-950/5 dark:ring-white/10 p-6">

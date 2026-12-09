@@ -6,12 +6,15 @@ use App\Enums\UserRole;
 use App\Mail\ArtistClaimRequested;
 use App\Models\Artist;
 use App\Models\ArtistClaim;
+use App\Models\RegistrationAttempt;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Form;
+use Filament\Http\Responses\Auth\Contracts\RegistrationResponse;
 use Filament\Notifications\Notification;
 use Filament\Pages\Auth\Register as BaseRegister;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 class Register extends BaseRegister
 {
@@ -36,6 +39,48 @@ class Register extends BaseRegister
                 column: 'email',
                 modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'),
             );
+    }
+
+    /**
+     * Wrap Filament's register() action so every sign-up attempt — success or
+     * failure — lands in `registration_attempts`. Succeeded rows let us
+     * compute activation funnel, failed_validation rows surface which rule
+     * is tripping people up (duplicate email, weak password), failed_other
+     * catches post-validation blow-ups (DB, mail provider).
+     */
+    public function register(): ?RegistrationResponse
+    {
+        $email = $this->data['email'] ?? null;
+        try {
+            $response = parent::register();
+            $this->logRegistrationAttempt($email, RegistrationAttempt::STATUS_SUCCEEDED);
+            return $response;
+        } catch (ValidationException $e) {
+            $this->logRegistrationAttempt($email, RegistrationAttempt::STATUS_FAILED_VALIDATION, $e->errors());
+            throw $e;
+        } catch (\Throwable $e) {
+            $this->logRegistrationAttempt($email, RegistrationAttempt::STATUS_FAILED_OTHER, ['exception' => $e->getMessage()]);
+            throw $e;
+        }
+    }
+
+    protected function logRegistrationAttempt(?string $email, string $status, array $errors = []): void
+    {
+        try {
+            RegistrationAttempt::create([
+                'email'      => $email,
+                'status'     => $status,
+                'errors'     => $errors ?: null,
+                'ip'         => request()->ip(),
+                'user_agent' => mb_substr((string) request()->userAgent(), 0, 512),
+            ]);
+        } catch (\Throwable $e) {
+            // Never let the audit log bury a real error — log the logger
+            // failure separately and swallow it.
+            logger()->warning('registration_attempt.log_failed', [
+                'status' => $status, 'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function form(Form $form): Form

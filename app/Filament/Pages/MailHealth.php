@@ -130,6 +130,54 @@ class MailHealth extends Page
             ->limit(50)
             ->get(['id', 'name', 'email', 'role', 'created_at']);
 
+        // Signup funnel — counts for the last 7 and 30 days from the users
+        // table (actual created rows) and from registration_attempts (every
+        // submit, including validation-rejected ones). The gap between
+        // "attempts" and "accounts" is the pre-create drop-off; the gap
+        // between "accounts" and "verified" is the post-create drop-off.
+        $now = now();
+        $funnel = [
+            'last7' => [
+                'attempts' => \App\Models\RegistrationAttempt::query()
+                    ->where('created_at', '>=', $now->copy()->subDays(7))->count(),
+                'failed_validation' => \App\Models\RegistrationAttempt::query()
+                    ->where('status', \App\Models\RegistrationAttempt::STATUS_FAILED_VALIDATION)
+                    ->where('created_at', '>=', $now->copy()->subDays(7))->count(),
+                'failed_other' => \App\Models\RegistrationAttempt::query()
+                    ->where('status', \App\Models\RegistrationAttempt::STATUS_FAILED_OTHER)
+                    ->where('created_at', '>=', $now->copy()->subDays(7))->count(),
+                'accounts' => \App\Models\User::query()
+                    ->where('created_at', '>=', $now->copy()->subDays(7))->count(),
+                'verified' => \App\Models\User::query()
+                    ->where('created_at', '>=', $now->copy()->subDays(7))
+                    ->whereNotNull('email_verified_at')->count(),
+            ],
+            'last30' => [
+                'attempts' => \App\Models\RegistrationAttempt::query()
+                    ->where('created_at', '>=', $now->copy()->subDays(30))->count(),
+                'failed_validation' => \App\Models\RegistrationAttempt::query()
+                    ->where('status', \App\Models\RegistrationAttempt::STATUS_FAILED_VALIDATION)
+                    ->where('created_at', '>=', $now->copy()->subDays(30))->count(),
+                'failed_other' => \App\Models\RegistrationAttempt::query()
+                    ->where('status', \App\Models\RegistrationAttempt::STATUS_FAILED_OTHER)
+                    ->where('created_at', '>=', $now->copy()->subDays(30))->count(),
+                'accounts' => \App\Models\User::query()
+                    ->where('created_at', '>=', $now->copy()->subDays(30))->count(),
+                'verified' => \App\Models\User::query()
+                    ->where('created_at', '>=', $now->copy()->subDays(30))
+                    ->whereNotNull('email_verified_at')->count(),
+            ],
+        ];
+
+        $failedAttempts = \App\Models\RegistrationAttempt::query()
+            ->whereIn('status', [
+                \App\Models\RegistrationAttempt::STATUS_FAILED_VALIDATION,
+                \App\Models\RegistrationAttempt::STATUS_FAILED_OTHER,
+            ])
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get(['id', 'email', 'status', 'errors', 'created_at', 'ip']);
+
         return [
             'mailer'     => (string) config('mail.default'),
             'from'       => [
@@ -146,6 +194,8 @@ class MailHealth extends Page
             'unverified' => $unverified,
             'unverifiedTotal' => \App\Models\User::query()
                 ->whereNull('email_verified_at')->count(),
+            'funnel'         => $funnel,
+            'failedAttempts' => $failedAttempts,
         ];
     }
 
