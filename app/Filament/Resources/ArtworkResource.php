@@ -955,19 +955,41 @@ class ArtworkResource extends Resource
                         ]);
                         $inquiry->load(['sender', 'artwork.artist']);
 
+                        $mailError = null;
                         if ($recipient = $record->owner) {
-                            \Illuminate\Support\Facades\Mail::to($recipient->email)
-                                ->send(new \App\Mail\InquiryReceived($inquiry));
+                            // Mail provider outages must not blow up the whole
+                            // Filament action — the Inquiry row is already
+                            // saved, and the admin inbox view will show it
+                            // regardless. Log the exception and tell the user
+                            // what actually happened instead of letting
+                            // Filament surface a generic "Something went wrong".
+                            try {
+                                \Illuminate\Support\Facades\Mail::to($recipient->email)
+                                    ->send(new \App\Mail\InquiryReceived($inquiry));
+                            } catch (\Throwable $e) {
+                                $mailError = $e->getMessage();
+                                logger()->warning('inquiry.mail_failed', [
+                                    'inquiry_id' => $inquiry->id,
+                                    'recipient'  => $recipient->email,
+                                    'error'      => $mailError,
+                                ]);
+                            }
                         }
 
                         $driver = config('mail.default');
-                        \Filament\Notifications\Notification::make()
-                            ->title('Inquiry sent')
-                            ->body($recipient
-                                ? 'Notification sent to '.$recipient->email.' via '.$driver.' mailer.'
-                                : 'Saved — recipient not set, only visible in admin inbox')
-                            ->success()
-                            ->send();
+                        $notification = \Filament\Notifications\Notification::make()->title('Inquiry sent');
+                        if ($mailError !== null) {
+                            $notification
+                                ->body('Saved in the admin inbox, but the notification e-mail to '.$recipient->email.' failed: '.$mailError)
+                                ->warning();
+                        } else {
+                            $notification
+                                ->body($recipient
+                                    ? 'Notification sent to '.$recipient->email.' via '.$driver.' mailer.'
+                                    : 'Saved — recipient not set, only visible in admin inbox')
+                                ->success();
+                        }
+                        $notification->send();
                     }),
                 Tables\Actions\Action::make('duplicate')
                     ->label('Duplicate')

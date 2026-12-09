@@ -112,8 +112,11 @@ class Artwork extends Model
      */
     public static function generateInventoryId(?int $artistId): string
     {
-        $prefix  = config('artdb.inventory_prefix', env('ARTDB_INVENTORY_PREFIX', 'INV'));
-        $padding = (int) config('artdb.inventory_padding', env('ARTDB_INVENTORY_PADDING', 4));
+        // config/artdb.php already resolves env() at build time with its own
+        // defaults — do NOT fall back through env() here, because env()
+        // returns null outside config/ when config is cached on prod.
+        $prefix  = (string) config('artdb.inventory_prefix', 'INV');
+        $padding = (int) config('artdb.inventory_padding', 4);
 
         $lastname = 'NONE';
         if ($artistId && $artist = Artist::find($artistId)) {

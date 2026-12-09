@@ -24,7 +24,7 @@ class CheckoutController extends Controller
         abort_unless($artwork->is_published, 404);
         abort_if($artwork->price_on_request || ! $artwork->price, 400, 'This work is not directly purchasable.');
 
-        $apiKey = config('services.stripe.secret') ?: env('STRIPE_SECRET');
+        $apiKey = config('services.stripe.secret');
         if (! $apiKey) {
             return redirect()->route('artworks.show', $artwork)
                 ->with('inquiry_message', 'Online checkout is not yet enabled. Please use the inquiry form.');
@@ -84,7 +84,7 @@ class CheckoutController extends Controller
     {
         $payload   = $request->getContent();
         $sigHeader = $request->header('Stripe-Signature');
-        $secret    = config('services.stripe.webhook_secret') ?: env('STRIPE_WEBHOOK_SECRET');
+        $secret    = config('services.stripe.webhook_secret');
 
         if (! $secret) {
             Log::warning('Stripe webhook hit without STRIPE_WEBHOOK_SECRET configured.');

@@ -47,4 +47,21 @@ return [
         'website_id' => env('UMAMI_WEBSITE_ID'), // UUID from Umami dashboard
     ],
 
+    // Stripe — live secret + webhook signing. Read from config everywhere
+    // in app/ (not env() directly), otherwise `php artisan config:cache`
+    // on prod silently yields null because env() outside config/ is not
+    // populated in cached mode.
+    'stripe' => [
+        'secret'         => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
+    // Mailchimp — API key + audience id. DB Webservice row overrides at
+    // runtime; this entry is the baseline so an uncached env and a cached
+    // config both behave the same.
+    'mailchimp' => [
+        'api_key' => env('MAILCHIMP_API_KEY'),
+        'list_id' => env('MAILCHIMP_LIST_ID'),
+    ],
+
 ];

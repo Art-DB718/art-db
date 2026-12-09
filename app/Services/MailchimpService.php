@@ -22,8 +22,8 @@ class MailchimpService
             ->where('is_active', true)
             ->first();
 
-        $apiKey       = $service?->config['api_key'] ?? env('MAILCHIMP_API_KEY');
-        $this->listId = $service?->config['list_id'] ?? env('MAILCHIMP_LIST_ID');
+        $apiKey       = $service?->config['api_key'] ?? config('services.mailchimp.api_key');
+        $this->listId = $service?->config['list_id'] ?? config('services.mailchimp.list_id');
 
         if (! $apiKey) {
             $this->dryRun = true;
