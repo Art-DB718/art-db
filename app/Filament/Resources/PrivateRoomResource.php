@@ -192,20 +192,50 @@ class PrivateRoomResource extends Resource
                             ->addable(false)
                             ->deletable(false)
                             ->itemLabel(function (array $state): ?string {
-                                $a = isset($state['artwork_id'])
-                                    ? Artwork::with('artist')->find($state['artwork_id'])
-                                    : null;
-
-                                return $a ? trim(($a->artist?->display_name ?? '').' — '.$a->title) : '—';
+                                // Filament re-runs itemLabel on every drag-
+                                // reorder; if the closure throws, Livewire
+                                // responds with HTTP 500 and the whole form
+                                // dies. Fall back to '—' and log the cause.
+                                try {
+                                    $id = (int) ($state['artwork_id'] ?? 0);
+                                    if ($id <= 0) {
+                                        return '—';
+                                    }
+                                    $a = Artwork::with('artist')->find($id);
+                                    return $a
+                                        ? trim(($a->artist?->display_name ?? '').' — '.$a->title)
+                                        : '—';
+                                } catch (\Throwable $e) {
+                                    logger()->warning('private_room.item_label.failed', [
+                                        'artwork_id' => $state['artwork_id'] ?? null,
+                                        'error'      => $e->getMessage(),
+                                    ]);
+                                    return '—';
+                                }
                             })
                             ->schema([
                                 Forms\Components\Hidden::make('artwork_id'),
                                 Forms\Components\Placeholder::make('artwork_preview')
                                     ->hiddenLabel()
-                                    ->content(fn (Forms\Get $get): HtmlString => self::renderSingleArtworkCard(
-                                        (int) ($get('artwork_id') ?? 0),
-                                        (int) ($get('../../discount_percent') ?? 0),
-                                    )),
+                                    ->content(function (Forms\Get $get): HtmlString {
+                                        // Same protection as itemLabel —
+                                        // a throw here used to 500 the entire
+                                        // reorder round-trip.
+                                        try {
+                                            return self::renderSingleArtworkCard(
+                                                (int) ($get('artwork_id') ?? 0),
+                                                (int) ($get('../../discount_percent') ?? 0),
+                                            );
+                                        } catch (\Throwable $e) {
+                                            logger()->warning('private_room.preview.failed', [
+                                                'artwork_id' => $get('artwork_id'),
+                                                'error'      => $e->getMessage(),
+                                            ]);
+                                            return new HtmlString(
+                                                '<div style="color:#dc2626;font-style:italic;">Preview failed to render.</div>'
+                                            );
+                                        }
+                                    }),
                             ])
                             ->columnSpanFull(),
 
