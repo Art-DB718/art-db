@@ -38,9 +38,15 @@ class PrivateRoomController extends Controller
             'recipient',
         ]);
 
-        return view('private-room.show', [
-            'room' => $room,
-        ]);
+        // No-store so a gallery edit (new title, reordered works, added or
+        // removed artworks, discount change) shows up the next time the
+        // client reloads the link — without these headers, browsers and
+        // upstream proxies happily serve the previous HTML for hours.
+        return response()
+            ->view('private-room.show', ['room' => $room])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     public function inquire(string $token, Request $request): RedirectResponse

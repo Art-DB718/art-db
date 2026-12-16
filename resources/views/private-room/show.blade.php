@@ -10,7 +10,10 @@
         <div class="max-w-6xl mx-auto px-6 py-16 md:py-20">
             @if ($room->cover_image)
                 <div class="mb-10 overflow-hidden bg-gray-100">
-                    <img src="{{ \Illuminate\Support\Facades\Storage::url($room->cover_image) }}"
+                    {{-- ?v=updated_at cache-busts the browser copy whenever the
+                         gallery changes the cover image; storage URLs otherwise
+                         stay identical and the old image keeps being served. --}}
+                    <img src="{{ \Illuminate\Support\Facades\Storage::url($room->cover_image) }}?v={{ $room->updated_at?->timestamp }}"
                          alt="{{ $room->title }}"
                          class="w-full aspect-[3/1] object-cover">
                 </div>
@@ -72,7 +75,9 @@
                             <div>
                                 @if ($artwork->primary_image)
                                     <div class="overflow-hidden bg-gray-100">
-                                        <img src="{{ \Illuminate\Support\Facades\Storage::url($artwork->primary_image) }}"
+                                        {{-- ?v=updated_at busts the browser's cached copy when
+                                             the gallery swaps the primary image. --}}
+                                        <img src="{{ \Illuminate\Support\Facades\Storage::url($artwork->primary_image) }}?v={{ $artwork->updated_at?->timestamp }}"
                                              alt="{{ $artwork->title }}"
                                              class="w-full h-auto object-contain">
                                     </div>
