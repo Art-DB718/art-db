@@ -95,6 +95,20 @@ class PrivateRoomResource extends Resource
                                 // Apply the three filters + join artist so the
                                 // "search by title" also matches artist names.
                                 modifyQueryUsing: function ($query, Forms\Get $get) {
+                                    // Filament builds BelongsToMany pickers as
+                                    //   SELECT DISTINCT artworks.*, private_room_artwork.position … LEFT JOIN pivot
+                                    // Postgres cannot DISTINCT over json columns (artworks.tags,
+                                    // condition_report), so preloading, searching and loading labels
+                                    // return HTTP 500. Drop the pivot join + its ordering + DISTINCT
+                                    // for the picker; the real relation query (inner join + pivot cols)
+                                    // on save uses a different join type and is left untouched.
+                                    $base = $query->getQuery();
+                                    if (($base->joins[0]->type ?? null) === 'left') {
+                                        $base->joins    = null;
+                                        $base->distinct = false;
+                                        $query->select('artworks.*')->reorder('artworks.title');
+                                    }
+
                                     if ($artistId = $get('filter_artist_id')) {
                                         $query->where('artist_id', $artistId);
                                     }
