@@ -102,8 +102,29 @@ class LocationResource extends Resource
                     ->formatStateUsing(fn (?string $state) => self::TYPES[$state] ?? $state),
                 Tables\Columns\TextColumn::make('city')->searchableAccentless()->sortable(),
                 Tables\Columns\TextColumn::make('country.name')->label('Country')->sortable(),
-                Tables\Columns\TextColumn::make('artworks_count')->counts('artworks')->label('Artworks'),
+                Tables\Columns\TextColumn::make('artworks_total')
+                    ->label('Artworks')
+                    // For parent rows, "Artworks" = direct + every
+                    // sub-section's direct. For leaf rows, just the
+                    // direct count. Computed via a single subquery on
+                    // the base table query so sorting + pagination stay
+                    // DB-side (no N+1 per row).
+                    ->sortable(),
             ])
+            ->modifyQueryUsing(fn (Builder $query) => $query->addSelect([
+                'artworks_total' => \App\Models\Artwork::query()
+                    ->whereNull('deleted_at')
+                    ->selectRaw('count(*)')
+                    ->whereIn('location_id', function ($sub) {
+                        $sub->select('id')
+                            ->from('locations as l2')
+                            ->whereNull('l2.deleted_at')
+                            ->where(function ($w) {
+                                $w->whereColumn('l2.id', 'locations.id')
+                                  ->orWhereColumn('l2.parent_id', 'locations.id');
+                            });
+                    }),
+            ]))
             // Group by parent so sub-sections cluster under their parent row.
             ->groups([
                 Tables\Grouping\Group::make('parent.name')
