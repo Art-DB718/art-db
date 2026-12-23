@@ -88,6 +88,10 @@ class LocationResource extends Resource
                     ->formatStateUsing(fn ($state, Location $record) => $record->parent_id
                         ? '↳ '.$state
                         : $state)
+                    // Link straight to the edit page so the artworks tab
+                    // (the ArtworksRelationManager) is one click away.
+                    ->url(fn (Location $record) => Pages\EditLocation::getUrl(['record' => $record]))
+                    ->color('primary')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('parent.name')
                     ->label('Parent')
@@ -122,6 +126,13 @@ class LocationResource extends Resource
                     Tables\Actions\RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            LocationResource\RelationManagers\ArtworksRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
