@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\LocationResource\RelationManagers;
 
 use App\Filament\Resources\ArtworkResource;
+use App\Models\Artwork;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Lists the artworks currently stored at this location. Opens from
@@ -23,6 +25,21 @@ class ArtworksRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('title')
+            // Rebuild the base query so that parent locations ALSO
+            // include artworks from their sub-sections (one level deep).
+            // The default relation would only return artworks whose
+            // location_id matches the parent itself — a depozitár split
+            // into A/B would then show empty under the parent even
+            // though its children hold the inventory.
+            ->modifyQueryUsing(function (Builder $query) {
+                $location = $this->getOwnerRecord();
+                $childIds = $location->children()->pluck('id')->all();
+                if (empty($childIds)) {
+                    return $query;
+                }
+                $query->getQuery()->wheres = [];
+                return $query->whereIn('location_id', array_merge([$location->id], $childIds));
+            })
             ->columns([
                 Tables\Columns\ImageColumn::make('primary_image')
                     ->disk('public')
@@ -43,6 +60,16 @@ class ArtworksRelationManager extends RelationManager
                     ->label('Artist')
                     ->formatStateUsing(fn ($record): string => $record->artist?->display_name ?? '—')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('location.name')
+                    ->label('Sub-section')
+                    // Only shows a value when the artwork actually lives
+                    // in a sub-section (i.e. not the parent row itself).
+                    ->formatStateUsing(fn ($state, $record) => $record->location_id === $this->getOwnerRecord()->id
+                        ? '—'
+                        : $state)
+                    ->badge()
+                    ->color('info')
+                    ->visible(fn () => $this->getOwnerRecord()->children()->exists()),
                 Tables\Columns\TextColumn::make('year')->toggleable(),
                 Tables\Columns\TextColumn::make('status.name')
                     ->label('Status')
