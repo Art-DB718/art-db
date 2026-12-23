@@ -26,24 +26,28 @@ class ListSales extends ListRecords
             // attached, and how many sales were skipped for lacking a buyer
             // (so Kat knows the remaining manual work).
             Actions\Action::make('backfillInterests')
-                ->label('Backfill buyer interests')
+                ->label('Backfill buyer interests & claim contacts')
                 ->icon('heroicon-m-user-plus')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalDescription('Goes through every sale on this account and, for each buyer contact, attaches the artists of the artworks they bought as "interested artists". Existing interests are preserved. Sales without a buyer are reported but skipped.')
+                ->modalDescription('Goes through every sale on this account and, for each buyer contact: (1) claims the contact for this account if it has no owner yet — fixes imported / Stripe-created buyers that were invisible in the Contacts list; (2) attaches the artists of the artworks they bought as "interested artists". Existing data is preserved. Sales without a buyer are reported but skipped.')
                 ->action(function (): void {
                     $sales = Sale::query()
                         ->with(['buyer', 'lineItems.artwork:id,artist_id'])
                         ->get();
 
-                    $touchedSales = 0;
-                    $totalAttached = 0;
-                    $missingBuyer  = 0;
+                    $touchedSales   = 0;
+                    $totalAttached  = 0;
+                    $missingBuyer   = 0;
+                    $claimedContacts = 0;
 
                     foreach ($sales as $sale) {
                         if (! $sale->buyer_contact_id) {
                             $missingBuyer++;
                             continue;
+                        }
+                        if (SaleObserver::claimBuyerOwnership($sale)) {
+                            $claimedContacts++;
                         }
                         $n = SaleObserver::syncBuyerInterests($sale);
                         if ($n > 0) {
@@ -52,7 +56,7 @@ class ListSales extends ListRecords
                         }
                     }
 
-                    $body = $touchedSales.' sale(s) processed, '.$totalAttached.' artist link(s) attached.';
+                    $body = $touchedSales.' sale(s) processed, '.$totalAttached.' artist link(s) attached, '.$claimedContacts.' buyer contact(s) claimed for this account.';
                     if ($missingBuyer > 0) {
                         $body .= ' '.$missingBuyer.' sale(s) were skipped — they have no buyer contact. Open each one and pick/create a buyer, the sync will run on save.';
                     }
