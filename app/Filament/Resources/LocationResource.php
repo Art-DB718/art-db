@@ -40,6 +40,22 @@ class LocationResource extends Resource
             Forms\Components\TextInput::make('name')
                 ->required()
                 ->maxLength(255),
+            Forms\Components\Select::make('parent_id')
+                ->label('Sub-section of')
+                ->helperText('Optional. Make this a sub-section of another location (e.g. "Malý depozitár A" under "Malý depozitár"). Only top-level locations are offered — no nested hierarchies.')
+                ->relationship(
+                    'parent',
+                    'name',
+                    // Only show top-level locations as potential parents
+                    // AND never list the current record itself (otherwise a
+                    // location could point at itself as its own parent).
+                    fn ($query, ?Location $record = null) => $query
+                        ->whereNull('parent_id')
+                        ->when($record?->id, fn ($q, $id) => $q->whereKeyNot($id)),
+                )
+                ->searchable()
+                ->preload()
+                ->nullable(),
             Forms\Components\Select::make('type')
                 ->options(self::TYPES)
                 ->default('storage')
@@ -65,13 +81,30 @@ class LocationResource extends Resource
         return $table
             ->recordUrl(null)
             ->columns([
-                Tables\Columns\TextColumn::make('name')->searchableAccentless()->sortable(),
+                Tables\Columns\TextColumn::make('name')
+                    ->searchableAccentless()
+                    // Prefix sub-section rows with "↳" so the hierarchy is
+                    // visible at a glance even without grouping.
+                    ->formatStateUsing(fn ($state, Location $record) => $record->parent_id
+                        ? '↳ '.$state
+                        : $state)
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('parent.name')
+                    ->label('Parent')
+                    ->placeholder('—')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => self::TYPES[$state] ?? $state),
                 Tables\Columns\TextColumn::make('city')->searchableAccentless()->sortable(),
                 Tables\Columns\TextColumn::make('country.name')->label('Country')->sortable(),
                 Tables\Columns\TextColumn::make('artworks_count')->counts('artworks')->label('Artworks'),
+            ])
+            // Group by parent so sub-sections cluster under their parent row.
+            ->groups([
+                Tables\Grouping\Group::make('parent.name')
+                    ->label('Parent location')
+                    ->collapsible(),
             ])
             ->defaultSort('name')
             ->filters([

@@ -13,7 +13,7 @@ class Location extends Model
     use \App\Models\Concerns\OwnerPrivate;
 
     protected $fillable = [
-        'uuid', 'name', 'type',
+        'uuid', 'name', 'type', 'parent_id',
         'address_line1', 'address_line2', 'city', 'postal_code', 'country_id',
         'notes', 'owner_user_id',
     ];
@@ -32,4 +32,28 @@ class Location extends Model
     public function country()   { return $this->belongsTo(Country::class); }
     public function artworks()  { return $this->hasMany(Artwork::class); }
     public function exhibitions() { return $this->hasMany(Exhibition::class); }
+
+    /** Parent location this one is a sub-section of (e.g. "Malý depozitár"). */
+    public function parent()
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    /** Direct sub-sections (one level — the UI only nests one deep). */
+    public function children()
+    {
+        return $this->hasMany(self::class, 'parent_id')->orderBy('name');
+    }
+
+    /**
+     * Human-readable hierarchical label, e.g. "Malý depozitár › A". Used in
+     * the artwork location picker and the Locations table so sub-sections
+     * are not ambiguous with their parent.
+     */
+    public function getFullNameAttribute(): string
+    {
+        return $this->parent
+            ? trim(($this->parent->name ?? '').' › '.($this->name ?? ''))
+            : ($this->name ?? '');
+    }
 }

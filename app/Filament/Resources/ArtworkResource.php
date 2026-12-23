@@ -256,12 +256,20 @@ class ArtworkResource extends Resource
                 Forms\Components\Tabs\Tab::make('Location & Images')->schema([
                     Forms\Components\Select::make('location_id')
                         ->relationship('location', 'name')
+                        // Show hierarchy in the option label (e.g.
+                        // "Malý depozitár › A") so sub-sections are
+                        // unambiguous in the picker.
+                        ->getOptionLabelFromRecordUsing(fn (\App\Models\Location $record) => $record->full_name)
                         ->searchable()
                         ->preload()
                         ->createOptionForm([
                             Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                 Forms\Components\TextInput::make('name')
                                     ->required()->maxLength(255)->columnSpan(2),
+                                Forms\Components\Select::make('parent_id')
+                                    ->label('Sub-section of')
+                                    ->relationship('parent', 'name', fn ($query) => $query->whereNull('parent_id'))
+                                    ->searchable()->preload()->nullable()->columnSpan(2),
                                 Forms\Components\Select::make('type')
                                     ->options(\App\Filament\Resources\LocationResource::TYPES)
                                     ->default('storage')->required(),
@@ -1401,6 +1409,7 @@ class ArtworkResource extends Resource
                             Forms\Components\Select::make('location_id')
                                 ->label('Location')
                                 ->relationship('location', 'name')
+                                ->getOptionLabelFromRecordUsing(fn (\App\Models\Location $record) => $record->full_name)
                                 ->searchable()
                                 ->preload()
                                 ->required()
@@ -1408,6 +1417,10 @@ class ArtworkResource extends Resource
                                     Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
                                         Forms\Components\TextInput::make('name')
                                             ->required()->maxLength(255)->columnSpan(2),
+                                        Forms\Components\Select::make('parent_id')
+                                            ->label('Sub-section of')
+                                            ->relationship('parent', 'name', fn ($query) => $query->whereNull('parent_id'))
+                                            ->searchable()->preload()->nullable()->columnSpan(2),
                                         Forms\Components\Select::make('type')
                                             ->options(\App\Filament\Resources\LocationResource::TYPES)
                                             ->default('storage')->required(),
@@ -1429,7 +1442,7 @@ class ArtworkResource extends Resource
                             \App\Models\Artwork::whereIn('id', $records->pluck('id')->all())
                                 ->update(['location_id' => $locationId]);
 
-                            $locationName = \App\Models\Location::find($locationId)?->name ?? 'selected location';
+                            $locationName = \App\Models\Location::find($locationId)?->full_name ?? 'selected location';
                             \Filament\Notifications\Notification::make()
                                 ->title(sprintf('Moved %d artwork(s) to "%s"', $records->count(), $locationName))
                                 ->success()->send();
