@@ -139,13 +139,19 @@ class ContactResource extends Resource
             ->recordUrl(null)
             ->columns([
                 Tables\Columns\TextColumn::make('last_name')
-                    ->searchableAccentless()
+                    // Anchor column handles the full tokenized multi-column
+                    // search (first + last + organization + email), so
+                    // `Tatiana Šeliga` matches a contact split across
+                    // first_name/last_name. Individual columns below are
+                    // left sortable but non-searchable to avoid redundant
+                    // OR clauses against the whole phrase.
+                    ->searchableAccentlessAcross(['first_name', 'last_name', 'organization', 'email'])
                     ->sortable()
                     ->url(fn ($record) => Pages\EditContact::getUrl(['record' => $record]))
                     ->color('primary'),
-                Tables\Columns\TextColumn::make('first_name')->searchableAccentless()->sortable(),
-                Tables\Columns\TextColumn::make('organization')->searchableAccentless()->toggleable(),
-                Tables\Columns\TextColumn::make('email')->searchableAccentless()->copyable()->icon('heroicon-m-envelope'),
+                Tables\Columns\TextColumn::make('first_name')->sortable(),
+                Tables\Columns\TextColumn::make('organization')->toggleable(),
+                Tables\Columns\TextColumn::make('email')->copyable()->icon('heroicon-m-envelope'),
                 Tables\Columns\TextColumn::make('groups.name')->label('Groups')->badge()->color('gray')->limitList(3)
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('interestedArtists.last_name')->label('Interests')->badge()->color('info')->limitList(3)

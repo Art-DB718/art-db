@@ -93,6 +93,12 @@ class AppServiceProvider extends ServiceProvider
         // ->searchableAccentless()             — search on this column's name
         // ->searchableAccentless(['a', 'b'])   — search across the given columns
         // Passing `false` disables search, matching Filament's ->searchable(false).
+        //
+        // ->searchableAccentlessAcross(['first_name', 'last_name', 'email'])
+        //   — tokenized variant: splits the search on whitespace and requires
+        //   EACH token to match at least one of the given columns. Lets
+        //   `Tatiana Šeliga` find a contact whose first_name is Tatiana and
+        //   last_name is Šeliga — single-column LIKE can never do that.
         Column::macro('searchableAccentless', function (bool|array $condition = true) {
             /** @var Column $this */
             if ($condition === false) {
@@ -104,6 +110,14 @@ class AppServiceProvider extends ServiceProvider
             return $this->searchable(
                 condition: true,
                 query: fn ($query, string $search) => SearchNormalizer::apply($query, $columns, $search),
+            );
+        });
+
+        Column::macro('searchableAccentlessAcross', function (array $columns) {
+            /** @var Column $this */
+            return $this->searchable(
+                condition: true,
+                query: fn ($query, string $search) => SearchNormalizer::applyTokenized($query, $columns, $search),
             );
         });
     }

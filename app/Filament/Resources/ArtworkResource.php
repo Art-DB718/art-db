@@ -744,7 +744,9 @@ class ArtworkResource extends Resource
                 Tables\Columns\TextColumn::make('artist.last_name')
                     ->label('Artist')
                     ->formatStateUsing(fn ($record): string => $record->artist?->display_name ?? '—')
-                    ->searchableAccentless(['artist.first_name', 'artist.last_name'])
+                    // Tokenized so a full-name search like `Vladimír Gažovič`
+                    // matches artist rows split across first + last name.
+                    ->searchableAccentlessAcross(['artist.first_name', 'artist.last_name'])
                     ->sortable(),
                 Tables\Columns\TextColumn::make('title')
                     ->searchableAccentless()

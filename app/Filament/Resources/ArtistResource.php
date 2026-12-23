@@ -286,7 +286,10 @@ class ArtistResource extends Resource
                 Tables\Columns\ImageColumn::make('profile_image')->disk('public')->circular()->size(40),
                 Tables\Columns\TextColumn::make('display_name')
                     ->label('Name')
-                    ->searchableAccentless(['first_name', 'last_name'])
+                    // Tokenized across first + last so `Vladimír Gažovič`
+                    // finds the artist (previous single-column LIKE could
+                    // only match the whole phrase inside ONE column).
+                    ->searchableAccentlessAcross(['first_name', 'last_name'])
                     ->sortable()
                     ->url(fn ($record) => Pages\EditArtist::getUrl(['record' => $record]))
                     ->color('primary'),
