@@ -1386,6 +1386,56 @@ class ArtworkResource extends Resource
                         })
                         ->deselectRecordsAfterCompletion(),
 
+                    // === Change physical location for several works at once.
+                    //     Mirrors the single-artwork Location picker on the
+                    //     edit form: inline "+ new location" with the same
+                    //     minimal fields so Kat can file a freshly arrived
+                    //     batch into a brand-new storage row without leaving
+                    //     the list view.
+                    Tables\Actions\BulkAction::make('changeLocation')
+                        ->label('Change location')
+                        ->icon('heroicon-o-map-pin')
+                        ->color('gray')
+                        ->modalHeading('Change location for selected artworks')
+                        ->form([
+                            Forms\Components\Select::make('location_id')
+                                ->label('Location')
+                                ->relationship('location', 'name')
+                                ->searchable()
+                                ->preload()
+                                ->required()
+                                ->createOptionForm([
+                                    Forms\Components\Grid::make(['default' => 1, 'lg' => 2])->schema([
+                                        Forms\Components\TextInput::make('name')
+                                            ->required()->maxLength(255)->columnSpan(2),
+                                        Forms\Components\Select::make('type')
+                                            ->options(\App\Filament\Resources\LocationResource::TYPES)
+                                            ->default('storage')->required(),
+                                        Forms\Components\TextInput::make('city'),
+                                        Forms\Components\TextInput::make('address_line1')
+                                            ->label('Address')->columnSpan(2),
+                                        Forms\Components\Select::make('country_id')
+                                            ->relationship('country', 'name')->searchable()->preload(),
+                                        Forms\Components\TextInput::make('postal_code'),
+                                    ]),
+                                ])
+                                ->createOptionModalHeading('Add a new location'),
+                        ])
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data) {
+                            $locationId = (int) $data['location_id'];
+                            // Direct mass-update — bypasses per-row observers
+                            // (no touch on timestamps side effects that would
+                            // matter here) and keeps huge batches snappy.
+                            \App\Models\Artwork::whereIn('id', $records->pluck('id')->all())
+                                ->update(['location_id' => $locationId]);
+
+                            $locationName = \App\Models\Location::find($locationId)?->name ?? 'selected location';
+                            \Filament\Notifications\Notification::make()
+                                ->title(sprintf('Moved %d artwork(s) to "%s"', $records->count(), $locationName))
+                                ->success()->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
                     Tables\Actions\DeleteBulkAction::make(),
                 ])
                     // The default trigger is a tiny "⋮" icon in the table
