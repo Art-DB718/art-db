@@ -28,9 +28,18 @@ class SaleLineItem extends Model
         // Keď riadok predaja odkazuje na artwork, prestav jeho status na "Sold".
         // Beží aj pri edite (zmena artwork_id na iné dielo) — nové dielo sa
         // označí ako predané; staré nevraciame, lebo neevidujeme predošlý stav.
+        // Taktiež: autor zakúpeného diela sa zapíše do buyer-kontaktových
+        // "interested artists" — ďalší match-a-contact filter potom vie, že
+        // tento zberateľ reálne kupuje tohto autora.
         static::saved(function (SaleLineItem $m): void {
-            if ($m->artwork_id) {
-                Artwork::whereKey($m->artwork_id)->update(['status_id' => 4]);
+            if (! $m->artwork_id) {
+                return;
+            }
+            Artwork::whereKey($m->artwork_id)->update(['status_id' => 4]);
+
+            $sale = $m->sale;
+            if ($sale?->buyer_contact_id) {
+                \App\Observers\SaleObserver::syncBuyerInterests($sale);
             }
         });
     }

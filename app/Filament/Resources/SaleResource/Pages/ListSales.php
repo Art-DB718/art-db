@@ -4,8 +4,11 @@ namespace App\Filament\Resources\SaleResource\Pages;
 
 use App\Exports\SalesExport;
 use App\Filament\Resources\SaleResource;
+use App\Models\Sale;
+use App\Observers\SaleObserver;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
 class ListSales extends ListRecords
@@ -15,6 +18,53 @@ class ListSales extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            // Backfill for sales created BEFORE the SaleObserver existed —
+            // for every sale this account can see that has a buyer_contact,
+            // pull the artist from each line item's artwork and
+            // syncWithoutDetaching onto the contact's interestedArtists.
+            // Reports how many sales were processed, how many artists were
+            // attached, and how many sales were skipped for lacking a buyer
+            // (so Kat knows the remaining manual work).
+            Actions\Action::make('backfillInterests')
+                ->label('Backfill buyer interests')
+                ->icon('heroicon-m-user-plus')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalDescription('Goes through every sale on this account and, for each buyer contact, attaches the artists of the artworks they bought as "interested artists". Existing interests are preserved. Sales without a buyer are reported but skipped.')
+                ->action(function (): void {
+                    $sales = Sale::query()
+                        ->with(['buyer', 'lineItems.artwork:id,artist_id'])
+                        ->get();
+
+                    $touchedSales = 0;
+                    $totalAttached = 0;
+                    $missingBuyer  = 0;
+
+                    foreach ($sales as $sale) {
+                        if (! $sale->buyer_contact_id) {
+                            $missingBuyer++;
+                            continue;
+                        }
+                        $n = SaleObserver::syncBuyerInterests($sale);
+                        if ($n > 0) {
+                            $touchedSales++;
+                            $totalAttached += $n;
+                        }
+                    }
+
+                    $body = $touchedSales.' sale(s) processed, '.$totalAttached.' artist link(s) attached.';
+                    if ($missingBuyer > 0) {
+                        $body .= ' '.$missingBuyer.' sale(s) were skipped — they have no buyer contact. Open each one and pick/create a buyer, the sync will run on save.';
+                    }
+
+                    Notification::make()
+                        ->title('Backfill complete')
+                        ->body($body)
+                        ->success()
+                        ->persistent()
+                        ->send();
+                }),
+
             Actions\Action::make('exportExcel')
                 ->label('Export')
                 ->icon('heroicon-o-arrow-down-tray')

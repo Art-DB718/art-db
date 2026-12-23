@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Observers\ArtistObserver;
 use App\Observers\ArtworkObserver;
 use App\Observers\InquiryObserver;
+use App\Observers\SaleObserver;
 use App\Support\SearchNormalizer;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\Column;
@@ -47,6 +48,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Web Push notification to the inquiry recipient on first save.
         Inquiry::observe(InquiryObserver::class);
+
+        // Keep the buyer contact's "interested artists" pivot in sync
+        // with the artists they've actually bought. Covers both admin
+        // edits that change buyer_contact_id and Stripe checkout flows
+        // that create a Contact after the fact.
+        \App\Models\Sale::observe(SaleObserver::class);
 
         // Laravel 11 dropped the stock EventServiceProvider, so the
         // Registered → SendEmailVerificationNotification binding that
