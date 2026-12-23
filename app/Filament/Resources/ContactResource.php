@@ -91,7 +91,31 @@ class ContactResource extends Resource
             Forms\Components\Section::make('CRM')->schema([
                 Forms\Components\Select::make('interestedArtists')
                     ->label('Interested in artists')
-                    ->relationship('interestedArtists', 'last_name')
+                    ->relationship(
+                        'interestedArtists',
+                        'last_name',
+                        // Filament builds the options query as
+                        //   SELECT DISTINCT artists.*, pivot…
+                        //   LEFT JOIN contact_artist_interest …
+                        // Postgres cannot DISTINCT over JSON columns, and
+                        // artists.tags / artists.keywords are JSON — the
+                        // preloaded picker and the attached-labels fetch
+                        // both 500 the moment anyone opens a contact that
+                        // was touched by the Sale→interests backfill.
+                        // Same workaround as CollectionResource's artworks
+                        // picker: drop the LEFT JOIN + DISTINCT on the
+                        // picker query (saves still get the real relation
+                        // query with the pivot JOIN).
+                        function ($query) {
+                            $base = $query->getQuery();
+                            if (($base->joins[0]->type ?? null) !== 'left') {
+                                return $query;
+                            }
+                            $base->joins    = null;
+                            $base->distinct = false;
+                            return $query->select('artists.*')->reorder('artists.last_name');
+                        }
+                    )
                     ->getOptionLabelFromRecordUsing(fn ($record) => trim(($record->first_name ?? '').' '.($record->last_name ?? '')))
                     ->multiple()
                     ->searchable(['first_name', 'last_name'])
